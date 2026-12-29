@@ -1,0 +1,26 @@
+{
+  "name": "TimeSheet Calculator",
+  "short_name": "TimeSheet Calc",
+  "description": "Free online time sheet calculator for work hours, unpaid breaks, overtime and gross pay.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F6F9FC",
+  "theme_color": "#0B2A4A",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

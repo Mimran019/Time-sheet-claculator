@@ -1,0 +1,1012 @@
+'use client';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  calculateWeek,
+  DayInput,
+  formatMinutes12,
+  formatMinutes24,
+  formatMinutesHHMM,
+  OvertimeMode,
+  RoundingMode,
+} from '@/lib/calc/engine';
+import { trackCalculatorEvent } from '@/lib/analytics';
+
+export type TimesheetPreset =
+  | 'default'
+  | 'overtime'
+  | 'lunch'
+  | 'lunch30'
+  | 'timeclock'
+  | 'hoursWorked'
+  | 'workHours'
+  | 'biweekly'
+  | 'weekly'
+  | 'timecard'
+  | 'military'
+  | 'compact';
+
+interface TimesheetCalculatorProps {
+  preset?: TimesheetPreset;
+  calculatorId?: string;
+}
+
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const ALL_DAYS = [...WEEKDAYS, 'Saturday', 'Sunday'];
+
+function makeRows(
+  days: string[],
+  inTime = '9:00 AM',
+  outTime = '5:30 PM',
+  breakMin = 30,
+  prefix = 'w1'
+): DayInput[] {
+  return days.map((label, idx) => ({
+    id: `${prefix}-${idx}`,
+    label,
+    clockIn: inTime,
+    clockOut: outTime,
+    breakMinutes: breakMin,
+    lunchOut: '',
+    lunchIn: '',
+    isPaidBreak: false,
+  }));
+}
+
+function getInitialRows(preset: TimesheetPreset): { w1: DayInput[]; w2: DayInput[] } {
+  if (preset === 'military') {
+    return { w1: makeRows(WEEKDAYS, '0700', '1530', 30, 'w1'), w2: [] };
+  }
+  if (preset === 'hoursWorked' || preset === 'workHours' || preset === 'compact') {
+    return { w1: makeRows(['Today'], '8:30 AM', '5:00 PM', 30, 'w1'), w2: [] };
+  }
+  if (preset === 'weekly') {
+    return {
+      w1: ALL_DAYS.map((label, idx) => ({
+        id: `w1-${idx}`,
+        label,
+        clockIn: idx < 5 ? '9:00 AM' : '',
+        clockOut: idx < 5 ? '5:30 PM' : '',
+        breakMinutes: idx < 5 ? 30 : 0,
+      })),
+      w2: [],
+    };
+  }
+  if (preset === 'biweekly') {
+    return {
+      w1: makeRows(WEEKDAYS, '9:00 AM', '5:30 PM', 30, 'w1'),
+      w2: makeRows(WEEKDAYS, '9:00 AM', '5:30 PM', 30, 'w2'),
+    };
+  }
+  if (preset === 'lunch') {
+    return {
+      w1: WEEKDAYS.map((label, idx) => ({
+        id: `w1-${idx}`,
+        label,
+        clockIn: '8:00 AM',
+        clockOut: '4:30 PM',
+        breakMinutes: 30,
+        lunchOut: '12:00 PM',
+        lunchIn: '12:30 PM',
+        isPaidBreak: false,
+      })),
+      w2: [],
+    };
+  }
+  return { w1: makeRows(WEEKDAYS, '9:00 AM', '5:30 PM', 30, 'w1'), w2: [] };
+}
+
+export function TimesheetCalculator({
+  preset = 'default',
+  calculatorId = 'timesheet-main',
+}: TimesheetCalculatorProps) {
+  const storageKey = `tsc_v1_${preset}`;
+  const initial = useMemo(() => getInitialRows(preset), [preset]);
+
+  const [rowsW1, setRowsW1] = useState<DayInput[]>(initial.w1);
+  const [rowsW2, setRowsW2] = useState<DayInput[]>(initial.w2);
+  const [activeWeekTab, setActiveWeekTab] = useState<1 | 2>(1);
+  const [rounding, setRounding] = useState<RoundingMode>('none');
+  const [overtimeMode, setOvertimeMode] = useState<OvertimeMode>('federal');
+  const [customThreshold, setCustomThreshold] = useState<number>(40);
+  const [customMultiplier, setCustomMultiplier] = useState<number>(1.5);
+  const [hourlyRate, setHourlyRate] = useState<string>(preset === 'overtime' ? '20' : '');
+  const [currency, setCurrency] = useState<string>('$');
+  const [useLunchOutIn, setUseLunchOutIn] = useState<boolean>(false);
+  const [showSecondShift, setShowSecondShift] = useState<boolean>(false);
+  const [employeeName, setEmployeeName] = useState<string>('');
+  const [weekOf, setWeekOf] = useState<string>('');
+  const [statusMsg, setStatusMsg] = useState<string>('');
+  const [undoSnapshot, setUndoSnapshot] = useState<{ w1: DayInput[]; w2: DayInput[] } | null>(null);
+  const usedTrackedRef = useRef(false);
+
+  // Load from URL hash or localStorage on mount
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined' && window.location.hash.startsWith('#t=')) {
+        const encoded = window.location.hash.slice(3);
+        const parsed = JSON.parse(decodeURIComponent(atob(encoded)));
+        if (Array.isArray(parsed.w1) && parsed.w1.length > 0) setRowsW1(parsed.w1);
+        if (Array.isArray(parsed.w2)) setRowsW2(parsed.w2);
+        return;
+      }
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed.w1) && parsed.w1.length > 0) setRowsW1(parsed.w1);
+        if (Array.isArray(parsed.w2)) setRowsW2(parsed.w2);
+        if (parsed.rate !== undefined) setHourlyRate(String(parsed.rate));
+      }
+    } catch {
+      // Ignore storage/hash errors
+    }
+  }, [storageKey]);
+
+  // Save to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({ w1: rowsW1, w2: rowsW2, rate: hourlyRate })
+      );
+    } catch {
+      // Ignore quota errors
+    }
+  }, [rowsW1, rowsW2, hourlyRate, storageKey]);
+
+  const numericRate = hourlyRate.trim() === '' ? 0 : Number(hourlyRate);
+  const rateError =
+    hourlyRate.trim() !== '' && (Number.isNaN(numericRate) || numericRate < 0)
+      ? 'Rate must be 0 or greater'
+      : null;
+
+  const week1Result = useMemo(
+    () =>
+      calculateWeek(rowsW1, {
+        rounding,
+        overtimeMode,
+        hourlyRate: rateError ? 0 : numericRate,
+        customThresholdHours: customThreshold,
+        customMultiplier,
+      }),
+    [rowsW1, rounding, overtimeMode, numericRate, rateError, customThreshold, customMultiplier]
+  );
+
+  const week2Result = useMemo(
+    () =>
+      preset === 'biweekly'
+        ? calculateWeek(rowsW2, {
+            rounding,
+            overtimeMode,
+            hourlyRate: rateError ? 0 : numericRate,
+            customThresholdHours: customThreshold,
+            customMultiplier,
+          })
+        : null,
+    [preset, rowsW2, rounding, overtimeMode, numericRate, rateError, customThreshold, customMultiplier]
+  );
+
+  const markUsed = () => {
+    if (!usedTrackedRef.current) {
+      usedTrackedRef.current = true;
+      trackCalculatorEvent('calculator_used', calculatorId, 'tool');
+    }
+  };
+
+  const activeRows = activeWeekTab === 1 ? rowsW1 : rowsW2;
+  const setActiveRows = activeWeekTab === 1 ? setRowsW1 : setRowsW2;
+  const activeResult = activeWeekTab === 1 || !week2Result ? week1Result : week2Result;
+
+  const updateRow = (idx: number, patch: Partial<DayInput>) => {
+    markUsed();
+    setActiveRows((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
+  };
+
+  const addDayRow = () => {
+    markUsed();
+    setActiveRows((prev) => {
+      const nextDayName = ALL_DAYS[prev.length % 7] || `Day ${prev.length + 1}`;
+      return [
+        ...prev,
+        {
+          id: `w${activeWeekTab}-${Date.now()}-${prev.length}`,
+          label: prev.length < 7 ? nextDayName : `Day ${prev.length + 1}`,
+          clockIn: '',
+          clockOut: '',
+          breakMinutes: preset === 'lunch30' ? 30 : 0,
+        },
+      ];
+    });
+  };
+
+  const addWeekend = () => {
+    markUsed();
+    setRowsW1((prev) => {
+      const hasSat = prev.some((r) => r.label === 'Saturday');
+      if (hasSat) return prev;
+      return [
+        ...prev,
+        { id: `sat-${Date.now()}`, label: 'Saturday', clockIn: '', clockOut: '', breakMinutes: 0 },
+        { id: `sun-${Date.now()}`, label: 'Sunday', clockIn: '', clockOut: '', breakMinutes: 0 },
+      ];
+    });
+  };
+
+  const copyMondayToAll = () => {
+    markUsed();
+    setActiveRows((prev) => {
+      if (prev.length === 0) return prev;
+      const first = prev[0];
+      return prev.map((r, i) =>
+        i === 0
+          ? r
+          : {
+              ...r,
+              clockIn: first.clockIn,
+              clockOut: first.clockOut,
+              breakMinutes: first.breakMinutes,
+              lunchOut: first.lunchOut,
+              lunchIn: first.lunchIn,
+              isPaidBreak: first.isPaidBreak,
+            }
+      );
+    });
+    setStatusMsg('Copied first row to all days.');
+  };
+
+  const copyWeek1ToWeek2 = () => {
+    markUsed();
+    setRowsW2(rowsW1.map((r, i) => ({ ...r, id: `w2-${i}-${Date.now()}` })));
+    setStatusMsg('Copied Week 1 to Week 2.');
+  };
+
+  const handleClear = () => {
+    setUndoSnapshot({ w1: rowsW1, w2: rowsW2 });
+    setRowsW1((prev) =>
+      prev.map((r) => ({ ...r, clockIn: '', clockOut: '', breakMinutes: 0, lunchOut: '', lunchIn: '', clockIn2: '', clockOut2: '' }))
+    );
+    if (preset === 'biweekly') {
+      setRowsW2((prev) =>
+        prev.map((r) => ({ ...r, clockIn: '', clockOut: '', breakMinutes: 0, lunchOut: '', lunchIn: '' }))
+      );
+    }
+    setStatusMsg('Cleared. Click Undo to restore.');
+  };
+
+  const handleUndo = () => {
+    if (!undoSnapshot) return;
+    setRowsW1(undoSnapshot.w1);
+    setRowsW2(undoSnapshot.w2);
+    setUndoSnapshot(null);
+    setStatusMsg('Restored previous entries.');
+  };
+
+  const loadExample = () => {
+    markUsed();
+    setRowsW1(initial.w1);
+    setRowsW2(initial.w2);
+    setHourlyRate('20');
+    setStatusMsg('Loaded sample schedule.');
+  };
+
+  const handleCopyResults = async () => {
+    const lines = activeResult.days
+      .filter((d) => !d.isEmpty)
+      .map((d) => `${d.label}: ${d.hhmm} (${d.decimal} hrs)`);
+    lines.push(`Total: ${activeResult.totalHHMM} (${activeResult.totalDecimal} hrs)`);
+    if (numericRate > 0) {
+      lines.push(`Estimated Gross Pay: ${currency}${activeResult.grossPay.toFixed(2)}`);
+    }
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      trackCalculatorEvent('copy_results', calculatorId, 'tool');
+      setStatusMsg('Results copied to clipboard.');
+    } catch {
+      setStatusMsg('Copy failed — please select and copy manually.');
+    }
+  };
+
+  const handleDownloadCsv = () => {
+    const headers = ['Day', 'Clock In', 'Clock Out', 'Break (min)', 'Paid (HH:MM)', 'Decimal Hours'];
+    const csvRows = [headers.join(',')];
+    activeRows.forEach((r, idx) => {
+      const res = activeResult.days[idx];
+      csvRows.push(
+        [
+          `"${r.label}"`,
+          `"${r.clockIn}"`,
+          `"${r.clockOut}"`,
+          res?.breakMinutes ?? 0,
+          res?.hhmm ?? '0:00',
+          res?.decimal ?? '0.00',
+        ].join(',')
+      );
+    });
+    csvRows.push(`"Total","","","",${activeResult.totalHHMM},${activeResult.totalDecimal}`);
+    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `timesheet-${preset}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    trackCalculatorEvent('download_csv', calculatorId, 'tool');
+    setStatusMsg('CSV downloaded.');
+  };
+
+  const handleShareLink = async () => {
+    // Privacy: encode times only in URL fragment, never employee names
+    const payload = {
+      w1: rowsW1.map(({ id, label, clockIn, clockOut, breakMinutes }) => ({
+        id,
+        label,
+        clockIn,
+        clockOut,
+        breakMinutes,
+      })),
+      w2: rowsW2.map(({ id, label, clockIn, clockOut, breakMinutes }) => ({
+        id,
+        label,
+        clockIn,
+        clockOut,
+        breakMinutes,
+      })),
+    };
+    const encoded = btoa(encodeURIComponent(JSON.stringify(payload)));
+    const url = `${window.location.origin}${window.location.pathname}#t=${encoded}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setStatusMsg('Share link copied (times encoded in URL fragment).');
+    } catch {
+      window.location.hash = `t=${encoded}`;
+      setStatusMsg('Share link updated in address bar.');
+    }
+  };
+
+  const handlePrint = () => {
+    trackCalculatorEvent('print_timesheet', calculatorId, 'tool');
+    window.print();
+  };
+
+  // Biweekly combined metrics
+  const biweeklyTotalMin = week1Result.totalPaidMinutes + (week2Result?.totalPaidMinutes ?? 0);
+  const biweeklyTotalOTMin =
+    week1Result.overtime15Minutes +
+    week1Result.overtime20Minutes +
+    (week2Result?.overtime15Minutes ?? 0) +
+    (week2Result?.overtime20Minutes ?? 0);
+  const biweeklyGrossPay = week1Result.grossPay + (week2Result?.grossPay ?? 0);
+
+  // 30-min lunch side-by-side comparison
+  const totalGrossWithoutBreak = activeResult.days.reduce((a, d) => a + d.grossMinutes, 0);
+  const totalBreakRemoved = activeResult.days.reduce((a, d) => a + d.breakMinutes, 0);
+
+  // 40-hour progress bar
+  const progressPct = Math.min(100, Math.round((activeResult.totalPaidMinutes / (40 * 60)) * 100));
+  const remainingTo40Min = Math.max(0, 40 * 60 - activeResult.totalPaidMinutes);
+
+  return (
+    <section
+      aria-label="Interactive Time Sheet Calculator"
+      className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-4 sm:p-6 print-card"
+    >
+      {/* Top Preset Controls */}
+      {preset === 'timecard' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4 pb-4 border-b border-[#E2E8F0]">
+          <div>
+            <label htmlFor="tc-emp-name" className="block text-xs font-semibold text-[#334155] mb-1">
+              Employee Name (for print only)
+            </label>
+            <input
+              id="tc-emp-name"
+              type="text"
+              value={employeeName}
+              onChange={(e) => setEmployeeName(e.target.value)}
+              placeholder="e.g. Jordan Taylor"
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A]"
+            />
+          </div>
+          <div>
+            <label htmlFor="tc-week-of" className="block text-xs font-semibold text-[#334155] mb-1">
+              Week Of
+            </label>
+            <input
+              id="tc-week-of"
+              type="date"
+              value={weekOf}
+              onChange={(e) => setWeekOf(e.target.value)}
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A]"
+            />
+          </div>
+        </div>
+      )}
+
+      {preset === 'biweekly' && (
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4 no-print">
+          <div className="inline-flex rounded-lg bg-[#EEF3F8] p-1" role="tablist" aria-label="Pay period weeks">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeWeekTab === 1}
+              onClick={() => setActiveWeekTab(1)}
+              className={`px-4 py-2 rounded-md text-sm font-semibold tap-target transition-colors ${
+                activeWeekTab === 1 ? 'bg-[#0B2A4A] text-white' : 'text-[#334155] hover:text-[#0B2A4A]'
+              }`}
+            >
+              Week 1 ({week1Result.totalHHMM})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeWeekTab === 2}
+              onClick={() => setActiveWeekTab(2)}
+              className={`px-4 py-2 rounded-md text-sm font-semibold tap-target transition-colors ${
+                activeWeekTab === 2 ? 'bg-[#0B2A4A] text-white' : 'text-[#334155] hover:text-[#0B2A4A]'
+              }`}
+            >
+              Week 2 ({week2Result?.totalHHMM ?? '0:00'})
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={copyWeek1ToWeek2}
+            className="px-3 py-2 rounded-lg text-sm font-medium bg-[#E6F4F5] text-[#0E7C86] hover:bg-[#d5ecee] tap-target"
+          >
+            Copy Week 1 to Week 2
+          </button>
+        </div>
+      )}
+
+      {preset === 'lunch' && (
+        <div className="flex flex-wrap items-center gap-2 mb-4 pb-3 border-b border-[#E2E8F0] no-print">
+          <span className="text-xs font-semibold text-[#334155] mr-1">Quick Lunch:</span>
+          {[30, 45, 60].map((min) => (
+            <button
+              key={min}
+              type="button"
+              onClick={() => {
+                markUsed();
+                setUseLunchOutIn(false);
+                setActiveRows((prev) => prev.map((r) => ({ ...r, breakMinutes: min, lunchOut: '', lunchIn: '' })));
+              }}
+              className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#E6F4F5] text-[#0E7C86] hover:bg-[#0E7C86] hover:text-white transition-colors"
+            >
+              {min} min
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setUseLunchOutIn((v) => !v)}
+            className="ml-auto px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#CBD5E1] text-[#0B2A4A] hover:bg-[#EEF3F8]"
+          >
+            {useLunchOutIn ? 'Use Break Minutes' : 'Use Lunch Out / In'}
+          </button>
+        </div>
+      )}
+
+      {/* Main Options Bar: Overtime Rule, Rounding, Rate */}
+      {preset !== 'compact' && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 no-print">
+          <div>
+            <label htmlFor={`${calculatorId}-ot`} className="block text-xs font-semibold text-[#334155] mb-1">
+              Overtime Rule
+            </label>
+            <select
+              id={`${calculatorId}-ot`}
+              value={overtimeMode}
+              onChange={(e) => {
+                markUsed();
+                setOvertimeMode(e.target.value as OvertimeMode);
+              }}
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
+            >
+              <option value="federal">US Federal (40h / week)</option>
+              <option value="california">California (Daily 8/12 + 7th Day)</option>
+              <option value="custom">Custom Threshold</option>
+              <option value="none">No Overtime</option>
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor={`${calculatorId}-round`} className="block text-xs font-semibold text-[#334155] mb-1">
+              Time Rounding
+            </label>
+            <select
+              id={`${calculatorId}-round`}
+              value={String(rounding)}
+              onChange={(e) => {
+                markUsed();
+                const val = e.target.value;
+                setRounding(val === 'none' ? 'none' : (Number(val) as 5 | 6 | 15));
+              }}
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
+            >
+              <option value="none">None (exact minutes)</option>
+              <option value="5">Nearest 5 minutes</option>
+              <option value="6">Nearest 6 minutes (0.1 hr)</option>
+              <option value="15">Nearest 15 min (7-minute rule)</option>
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor={`${calculatorId}-rate`} className="block text-xs font-semibold text-[#334155] mb-1">
+              Hourly Rate (Optional)
+            </label>
+            <div className="flex">
+              <select
+                aria-label="Currency symbol"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                className="h-11 px-2 rounded-l-lg border border-r-0 border-[#CBD5E1] bg-[#EEF3F8] text-[#0F172A]"
+              >
+                <option value="$">$</option>
+                <option value="£">£</option>
+                <option value="€">€</option>
+                <option value="C$">C$</option>
+              </select>
+              <input
+                id={`${calculatorId}-rate`}
+                type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                placeholder="e.g. 20.00"
+                value={hourlyRate}
+                onChange={(e) => {
+                  markUsed();
+                  setHourlyRate(e.target.value);
+                }}
+                className={`w-full h-11 px-3 rounded-r-lg border ${
+                  rateError ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#CBD5E1] bg-white'
+                } text-[#0F172A]`}
+              />
+            </div>
+            {rateError && <p className="text-xs text-[#B91C1C] mt-1">{rateError}</p>}
+          </div>
+        </div>
+      )}
+
+      {overtimeMode === 'custom' && preset !== 'compact' && (
+        <div className="grid grid-cols-2 gap-3 mb-4 p-3 rounded-lg bg-[#F6F9FC] border border-[#E2E8F0] no-print">
+          <div>
+            <label htmlFor={`${calculatorId}-cth`} className="block text-xs font-semibold text-[#334155] mb-1">
+              Weekly OT Threshold (hrs)
+            </label>
+            <input
+              id={`${calculatorId}-cth`}
+              type="number"
+              min="1"
+              max="168"
+              value={customThreshold}
+              onChange={(e) => setCustomThreshold(Number(e.target.value) || 40)}
+              className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white"
+            />
+          </div>
+          <div>
+            <label htmlFor={`${calculatorId}-cmul`} className="block text-xs font-semibold text-[#334155] mb-1">
+              Overtime Multiplier
+            </label>
+            <input
+              id={`${calculatorId}-cmul`}
+              type="number"
+              min="1"
+              max="5"
+              step="0.1"
+              value={customMultiplier}
+              onChange={(e) => setCustomMultiplier(Number(e.target.value) || 1.5)}
+              className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Time Rows */}
+      <div className="space-y-2.5">
+        {activeRows.map((row, idx) => {
+          const dayRes = activeResult.days[idx];
+          return (
+            <div
+              key={row.id}
+              className={`rounded-xl border p-3 transition-colors ${
+                dayRes?.error
+                  ? 'border-[#B91C1C] bg-[#FEF2F2]/60'
+                  : 'border-[#E2E8F0] bg-[#F8FAFC]'
+              }`}
+            >
+              <div className="grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end">
+                <div className="col-span-2 sm:col-span-2 flex items-center justify-between sm:block">
+                  <span className="text-sm font-bold text-[#0B2A4A]">{row.label}</span>
+                  <div className="sm:hidden text-right">
+                    <span className="text-sm font-bold text-[#0E7C86]">
+                      {dayRes?.hhmm ?? '0:00'}
+                    </span>{' '}
+                    <span className="text-xs text-[#475569]">({dayRes?.decimal ?? '0.00'})</span>
+                  </div>
+                </div>
+
+                <div className="col-span-1 sm:col-span-3">
+                  <label htmlFor={`${row.id}-in`} className="block text-xs font-medium text-[#475569] mb-1">
+                    Clock In
+                  </label>
+                  <div className="flex gap-1">
+                    <input
+                      id={`${row.id}-in`}
+                      type="text"
+                      inputMode={preset === 'military' ? 'numeric' : 'text'}
+                      placeholder={preset === 'military' ? '0700' : '9:00 AM'}
+                      value={row.clockIn}
+                      onChange={(e) => updateRow(idx, { clockIn: e.target.value })}
+                      className="w-full h-11 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
+                    />
+                    {preset === 'timeclock' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const now = new Date();
+                          updateRow(idx, { clockIn: formatMinutes12(now.getHours() * 60 + now.getMinutes()) });
+                        }}
+                        className="px-2 h-11 rounded-lg text-xs font-semibold bg-[#E6F4F5] text-[#0E7C86] hover:bg-[#0E7C86] hover:text-white shrink-0"
+                      >
+                        Now
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="col-span-1 sm:col-span-3">
+                  <label htmlFor={`${row.id}-out`} className="block text-xs font-medium text-[#475569] mb-1">
+                    Clock Out
+                  </label>
+                  <div className="flex gap-1">
+                    <input
+                      id={`${row.id}-out`}
+                      type="text"
+                      inputMode={preset === 'military' ? 'numeric' : 'text'}
+                      placeholder={preset === 'military' ? '1530' : '5:30 PM'}
+                      value={row.clockOut}
+                      onChange={(e) => updateRow(idx, { clockOut: e.target.value })}
+                      className="w-full h-11 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
+                    />
+                    {preset === 'timeclock' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const now = new Date();
+                          updateRow(idx, { clockOut: formatMinutes12(now.getHours() * 60 + now.getMinutes()) });
+                        }}
+                        className="px-2 h-11 rounded-lg text-xs font-semibold bg-[#E6F4F5] text-[#0E7C86] hover:bg-[#0E7C86] hover:text-white shrink-0"
+                      >
+                        Now
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {!useLunchOutIn ? (
+                  <div className="col-span-2 sm:col-span-2">
+                    <label htmlFor={`${row.id}-brk`} className="block text-xs font-medium text-[#475569] mb-1">
+                      Break (min)
+                    </label>
+                    <input
+                      id={`${row.id}-brk`}
+                      type="number"
+                      min="0"
+                      max="480"
+                      inputMode="numeric"
+                      value={row.breakMinutes}
+                      onChange={(e) => updateRow(idx, { breakMinutes: e.target.value })}
+                      className="w-full h-11 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
+                    />
+                  </div>
+                ) : (
+                  <div className="col-span-2 sm:col-span-2 grid grid-cols-2 gap-1">
+                    <div>
+                      <label htmlFor={`${row.id}-lo`} className="block text-[11px] font-medium text-[#475569] mb-1">
+                        Lunch Out
+                      </label>
+                      <input
+                        id={`${row.id}-lo`}
+                        type="text"
+                        placeholder="12:00p"
+                        value={row.lunchOut ?? ''}
+                        onChange={(e) => updateRow(idx, { lunchOut: e.target.value })}
+                        className="w-full h-11 px-2 rounded-lg border border-[#CBD5E1] bg-white text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor={`${row.id}-li`} className="block text-[11px] font-medium text-[#475569] mb-1">
+                        Lunch In
+                      </label>
+                      <input
+                        id={`${row.id}-li`}
+                        type="text"
+                        placeholder="12:30p"
+                        value={row.lunchIn ?? ''}
+                        onChange={(e) => updateRow(idx, { lunchIn: e.target.value })}
+                        className="w-full h-11 px-2 rounded-lg border border-[#CBD5E1] bg-white text-sm"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="hidden sm:flex sm:col-span-2 flex-col items-end justify-center pb-1">
+                  <div className="flex items-center gap-1.5">
+                    {dayRes?.isOvernight && (
+                      <span className="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-[#FEF5E3] text-[#92400E] border border-[#F2A007]">
+                        Next day
+                      </span>
+                    )}
+                    <span className="text-base font-bold text-[#0B2A4A]">{dayRes?.hhmm ?? '0:00'}</span>
+                  </div>
+                  <span className="text-xs text-[#475569]">{dayRes?.decimal ?? '0.00'} hrs</span>
+                </div>
+              </div>
+
+              {showSecondShift && (
+                <div className="mt-2.5 pt-2.5 border-t border-[#E2E8F0] grid grid-cols-2 sm:grid-cols-6 gap-2">
+                  <div>
+                    <label htmlFor={`${row.id}-in2`} className="block text-xs text-[#475569] mb-1">
+                      Shift 2 In
+                    </label>
+                    <input
+                      id={`${row.id}-in2`}
+                      type="text"
+                      placeholder="6:00 PM"
+                      value={row.clockIn2 ?? ''}
+                      onChange={(e) => updateRow(idx, { clockIn2: e.target.value })}
+                      className="w-full h-10 px-2.5 rounded-lg border border-[#CBD5E1] bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor={`${row.id}-out2`} className="block text-xs text-[#475569] mb-1">
+                      Shift 2 Out
+                    </label>
+                    <input
+                      id={`${row.id}-out2`}
+                      type="text"
+                      placeholder="9:00 PM"
+                      value={row.clockOut2 ?? ''}
+                      onChange={(e) => updateRow(idx, { clockOut2: e.target.value })}
+                      className="w-full h-10 px-2.5 rounded-lg border border-[#CBD5E1] bg-white"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {dayRes?.error && (
+                <p role="alert" className="mt-1.5 text-xs font-semibold text-[#B91C1C]">
+                  {dayRes.error}
+                </p>
+              )}
+
+              {!dayRes?.error && dayRes?.pmSuggestion && (
+                <p className="mt-1.5 text-xs text-[#92400E] bg-[#FEF5E3] px-2.5 py-1 rounded">
+                  {dayRes.pmSuggestion}{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const outVal = row.clockOut.trim();
+                      if (outVal) updateRow(idx, { clockOut: `${outVal} PM` });
+                    }}
+                    className="underline font-semibold ml-1"
+                  >
+                    Switch to PM
+                  </button>
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Row Action Buttons */}
+      <div className="flex flex-wrap items-center gap-2 mt-3 no-print">
+        <button
+          type="button"
+          onClick={addDayRow}
+          className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#EEF3F8] text-[#0B2A4A] hover:bg-[#E2E8F0] tap-target"
+        >
+          + Add Day
+        </button>
+        {preset === 'default' && !rowsW1.some((r) => r.label === 'Saturday') && (
+          <button
+            type="button"
+            onClick={addWeekend}
+            className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#EEF3F8] text-[#0B2A4A] hover:bg-[#E2E8F0] tap-target"
+          >
+            + Add Weekend
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setShowSecondShift((v) => !v)}
+          className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#EEF3F8] text-[#0B2A4A] hover:bg-[#E2E8F0] tap-target"
+        >
+          {showSecondShift ? 'Hide 2nd Shift' : '+ 2nd Shift'}
+        </button>
+        <button
+          type="button"
+          onClick={copyMondayToAll}
+          className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#EEF3F8] text-[#0B2A4A] hover:bg-[#E2E8F0] tap-target"
+        >
+          Copy 1st Day to All
+        </button>
+        <button
+          type="button"
+          onClick={loadExample}
+          className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#E6F4F5] text-[#0E7C86] hover:bg-[#d2ecee] tap-target"
+        >
+          Load Example
+        </button>
+        <button
+          type="button"
+          onClick={handleClear}
+          className="px-3 py-2 rounded-lg text-xs font-semibold text-[#B91C1C] bg-[#FEF2F2] hover:bg-[#fee2e2] tap-target"
+        >
+          Clear
+        </button>
+        {undoSnapshot && (
+          <button
+            type="button"
+            onClick={handleUndo}
+            className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#FEF5E3] text-[#92400E] tap-target"
+          >
+            Undo
+          </button>
+        )}
+      </div>
+
+      {/* Live Totals Summary */}
+      <div
+        aria-live="polite"
+        className="mt-5 rounded-xl bg-[#0B2A4A] text-white p-4 sm:p-5 grid grid-cols-2 sm:grid-cols-4 gap-4"
+      >
+        <div>
+          <p className="text-xs uppercase tracking-wider text-slate-300">
+            {preset === 'biweekly' ? '2-Week Total' : 'Total Paid Hours'}
+          </p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-white mt-0.5">
+            {preset === 'biweekly' ? formatMinutesHHMM(biweeklyTotalMin) : activeResult.totalHHMM}
+          </p>
+          <p className="text-xs text-[#F2A007] font-semibold">
+            {preset === 'biweekly' ? (biweeklyTotalMin / 60).toFixed(2) : activeResult.totalDecimal} decimal hrs
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs uppercase tracking-wider text-slate-300">Regular Hours</p>
+          <p className="text-xl font-bold mt-0.5">
+            {preset === 'biweekly'
+              ? formatMinutesHHMM(week1Result.regularMinutes + (week2Result?.regularMinutes ?? 0))
+              : formatMinutesHHMM(activeResult.regularMinutes)}
+          </p>
+          <p className="text-xs text-slate-300">
+            {preset === 'biweekly'
+              ? ((week1Result.regularMinutes + (week2Result?.regularMinutes ?? 0)) / 60).toFixed(2)
+              : (activeResult.regularMinutes / 60).toFixed(2)}{' '}
+            hrs
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs uppercase tracking-wider text-slate-300">Overtime Hours</p>
+          <p className="text-xl font-bold text-[#F2A007] mt-0.5">
+            {preset === 'biweekly'
+              ? formatMinutesHHMM(biweeklyTotalOTMin)
+              : formatMinutesHHMM(activeResult.overtime15Minutes + activeResult.overtime20Minutes)}
+          </p>
+          <p className="text-xs text-slate-300">
+            {preset === 'biweekly'
+              ? (biweeklyTotalOTMin / 60).toFixed(2)
+              : ((activeResult.overtime15Minutes + activeResult.overtime20Minutes) / 60).toFixed(2)}{' '}
+            hrs
+          </p>
+        </div>
+
+        <div>
+          <p className="text-xs uppercase tracking-wider text-slate-300">Est. Gross Pay</p>
+          <p className="text-xl font-bold text-white mt-0.5">
+            {numericRate > 0
+              ? `${currency}${(preset === 'biweekly' ? biweeklyGrossPay : activeResult.grossPay).toFixed(2)}`
+              : '—'}
+          </p>
+          <p className="text-[11px] text-slate-300">Before taxes &amp; deductions</p>
+        </div>
+      </div>
+
+      {/* Preset-Specific Strips */}
+      {preset === 'lunch30' && (
+        <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-[#F6F9FC] border border-[#E2E8F0] rounded-xl p-3">
+          <div>
+            <span className="text-[#475569]">Without lunch deduction:</span>{' '}
+            <strong className="text-[#0B2A4A]">{formatMinutesHHMM(totalGrossWithoutBreak)}</strong>
+          </div>
+          <div>
+            <span className="text-[#475569]">With lunch deduction:</span>{' '}
+            <strong className="text-[#0E7C86]">{activeResult.totalHHMM}</strong>
+          </div>
+          <div>
+            <span className="text-[#475569]">Weekly lunch deducted:</span>{' '}
+            <strong className="text-[#0B2A4A]">{(totalBreakRemoved / 60).toFixed(2)} hrs</strong>
+          </div>
+        </div>
+      )}
+
+      {(preset === 'weekly' || preset === 'hoursWorked') && (
+        <div className="mt-3 bg-[#F6F9FC] border border-[#E2E8F0] rounded-xl p-3">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#334155] mb-1.5">
+            <span>Progress toward 40-hour workweek</span>
+            <span>
+              {remainingTo40Min > 0
+                ? `${formatMinutesHHMM(remainingTo40Min)} remaining`
+                : '40h reached'}
+            </span>
+          </div>
+          <div className="w-full h-2.5 bg-[#E2E8F0] rounded-full overflow-hidden">
+            <div
+              className="h-full bg-[#0E7C86] transition-all"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Export / Print / Share Toolbar */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E2E8F0] no-print">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleCopyResults}
+            className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#0E7C86] text-white hover:bg-[#0B656D] tap-target"
+          >
+            Copy Results
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadCsv}
+            className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-[#CBD5E1] text-[#0B2A4A] hover:bg-[#EEF3F8] tap-target"
+          >
+            Download CSV
+          </button>
+          <button
+            type="button"
+            onClick={handlePrint}
+            className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-[#CBD5E1] text-[#0B2A4A] hover:bg-[#EEF3F8] tap-target"
+          >
+            Print / PDF
+          </button>
+          <button
+            type="button"
+            onClick={handleShareLink}
+            className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-[#CBD5E1] text-[#0B2A4A] hover:bg-[#EEF3F8] tap-target"
+          >
+            Share Link
+          </button>
+        </div>
+        <p className="text-[11px] text-[#475569]">
+          Saved locally in your browser. Nothing is uploaded.
+        </p>
+      </div>
+
+      {statusMsg && (
+        <p role="status" className="mt-2 text-xs font-medium text-[#0E7C86] no-print">
+          {statusMsg}
+        </p>
+      )}
+
+      {/* Print-only signature lines for Time Card & Timesheet sign-off */}
+      <div className="print-only mt-8 pt-6 border-t border-slate-400">
+        <div className="grid grid-cols-2 gap-8 text-sm">
+          <div>
+            <p className="mb-8">Employee Signature: ___________________________</p>
+            <p>Date: ___________________</p>
+          </div>
+          <div>
+            <p className="mb-8">Supervisor Signature: _________________________</p>
+            <p>Date: ___________________</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

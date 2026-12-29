@@ -1,0 +1,109 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ALL_BLOG_POSTS } from '@/data/blogs';
+import { buildItemListSchema, SITE_URL } from '@/lib/schema';
+import { TimesheetCalculator } from '@/components/calculators/TimesheetCalculator';
+
+export const metadata: Metadata = {
+  title: 'Time Sheet & Payroll Guides | TimeSheet Calculator Blog',
+  description:
+    '20 practical guides on calculating timesheet hours, Excel & Google Sheets templates, overtime rules, 7-minute rounding, decimal hours, and payroll.',
+  alternates: { canonical: '/blog/' },
+};
+
+const CATEGORIES = ['Guides', 'Overtime', 'Payroll', 'Excel'] as const;
+
+const BLOG_INDEX_FAQS = [
+  {
+    question: 'Are these timesheet guides free to use?',
+    answer: 'Yes. Every guide, chart, and calculator on TimeSheet Calculator is free with no sign-up required.',
+  },
+  {
+    question: 'Where can I download the free Excel timesheet template?',
+    answer: 'Open our Time Sheet Calculator in Excel & Google Sheets guide to download the ready-to-use .xlsx template with overnight and overtime formulas.',
+  },
+  {
+    question: 'Are the overtime and break articles legal advice?',
+    answer: 'No. They provide general information based on public US Department of Labor and state sources; verify rules with your employer or counsel.',
+  },
+];
+
+export default function BlogHubPage() {
+  const schema = buildItemListSchema({
+    name: 'TimeSheet Calculator Blog — Guides, Overtime, Payroll & Excel',
+    url: `${SITE_URL}/blog/`,
+    items: ALL_BLOG_POSTS.map((p) => ({
+      name: p.title,
+      url: `${SITE_URL}/blog/${p.slug}/`,
+    })),
+    breadcrumbs: [
+      { name: 'Home', url: `${SITE_URL}/` },
+      { name: 'Blog', url: `${SITE_URL}/blog/` },
+    ],
+  });
+
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
+      <div className="max-w-6xl mx-auto px-4 py-8 space-y-10">
+        <div>
+          <nav aria-label="Breadcrumb" className="text-xs sm:text-sm text-[#475569] mb-3">
+            <ol className="flex items-center gap-1.5">
+              <li><Link href="/" className="hover:text-[#0E7C86] hover:underline">Home</Link></li>
+              <li aria-hidden="true">/</li>
+              <li aria-current="page" className="font-semibold text-[#0B2A4A]">Blog</li>
+            </ol>
+          </nav>
+
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B2A4A]">
+            Time Sheet, Overtime &amp; Payroll Guides
+          </h1>
+          <p className="text-[#334155] mt-1">
+            Step-by-step formulas, Excel &amp; Google Sheets templates, and US overtime and break explanations.
+          </p>
+        </div>
+
+        {/* Compact Calculator in Hero */}
+        <TimesheetCalculator preset="compact" calculatorId="blog-hub" />
+
+        {/* Posts grouped by category */}
+        {CATEGORIES.map((cat) => {
+          const posts = ALL_BLOG_POSTS.filter((p) => p.category === cat);
+          return (
+            <section key={cat}>
+              <h2 className="text-xl font-bold text-[#0B2A4A] mb-3 pb-2 border-b border-[#E2E8F0]">
+                {cat}
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {posts.map((post) => (
+                  <Link
+                    key={post.slug}
+                    href={`/blog/${post.slug}/`}
+                    className="block rounded-xl bg-white border border-[#CBD5E1] p-4 hover:border-[#0E7C86] hover:shadow-sm transition-all"
+                  >
+                    <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#E6F4F5] text-[#0E7C86] mb-2">
+                      {post.category}
+                    </span>
+                    <h3 className="font-bold text-[#0B2A4A] text-base leading-snug">{post.title}</h3>
+                    <p className="text-xs text-[#475569] mt-1.5 line-clamp-2">{post.directAnswer}</p>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+
+        {/* Blog Index FAQ */}
+        <section className="space-y-3">
+          <h2 className="text-xl font-bold text-[#0B2A4A]">Frequently Asked Questions</h2>
+          {BLOG_INDEX_FAQS.map((f, i) => (
+            <div key={i} className="rounded-xl bg-white border border-[#CBD5E1] p-4">
+              <h3 className="font-bold text-[#0B2A4A] text-base">{f.question}</h3>
+              <p className="text-sm text-[#334155] mt-1.5">{f.answer}</p>
+            </div>
+          ))}
+        </section>
+      </div>
+    </>
+  );
+}

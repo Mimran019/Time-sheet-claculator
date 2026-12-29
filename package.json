@@ -1,0 +1,38 @@
+{
+  "name": "time-sheet-claculator",
+  "version": "1.0.0",
+  "description": "A fast, mobile-first, static-exported Next.js web application providing 19 specialized time sheet, overtime, lunch break, clock-out, decimal hours, and payroll calculators alongside 20 in-depth guides and a downloadable Excel/Google Sheets template.",
+  "main": "index.js",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --test tests/calculator.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mimran019/Time-sheet-claculator.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/Mimran019/Time-sheet-claculator/issues"
+  },
+  "homepage": "https://github.com/Mimran019/Time-sheet-claculator#readme",
+  "dependencies": {
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "xlsx": "^0.18.5"
+  }
+}

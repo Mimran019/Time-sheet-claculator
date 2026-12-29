@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://timesheetcalculator.site/sitemap.xml

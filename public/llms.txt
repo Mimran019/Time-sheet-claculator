@@ -1,0 +1,29 @@
+# Time Sheet Calculator
+
+> Free online time sheet calculator for work hours, unpaid breaks, overtime and
+> gross pay. Calculations run in the browser; no account needed.
+
+## Calculators
+- [Free Time Sheet Calculator](https://timesheetcalculator.site/): daily/weekly hours, breaks, overtime, gross pay
+- [Overtime Calculator](https://timesheetcalculator.site/overtime-calculator/): regular vs overtime hours and pay (Federal, California 8/12 + 7th day, custom)
+- [Time and a Half Calculator](https://timesheetcalculator.site/time-and-a-half-calculator/): hourly wage x 1.5 overtime rate and wage chart
+- [Clock Out Calculator](https://timesheetcalculator.site/clock-out-calculator/): start + target hours + break = leave time
+- [Timesheet Calculator with Lunch](https://timesheetcalculator.site/timesheet-calculator-with-lunch/): deduct 30, 45, or 60-minute meal breaks or Lunch Out/In punches
+- [30-Minute Lunch Break Calculator](https://timesheetcalculator.site/30-minute-lunch-break-calculator/): see how a 30-minute unpaid lunch affects daily and weekly paid hours
+- [Free Time Clock Calculator](https://timesheetcalculator.site/time-clock-calculator/): punch in and out times with 5, 6, and 15-minute (7-minute rule) rounding
+- [Time Off Calculator (PTO Accrual)](https://timesheetcalculator.site/time-off-calculator/): estimate accrued PTO, current balance, and carryover cap
+- [Hours Worked Calculator](https://timesheetcalculator.site/hours-worked-calculator/): today's shift and running 40-hour week total
+- [Work Hours Calculator](https://timesheetcalculator.site/work-hours-calculator/): manual method, formulas, and 40-hour workweek schedules
+- [Biweekly Timesheet Calculator](https://timesheetcalculator.site/biweekly-timesheet-calculator/): two-week 14-day timesheet with per-week overtime
+- [Weekly Hours Calculator](https://timesheetcalculator.site/weekly-hours-calculator/): 7-day grid with 40-hour progress indicator
+- [Time Card Calculator](https://timesheetcalculator.site/time-card-calculator/): printable time card with employee and supervisor signature lines
+- [Decimal Hours Calculator](https://timesheetcalculator.site/decimal-hours-calculator/): HH:MM to decimal converter and full 1–60 minute chart
+- [Payroll Hours Calculator](https://timesheetcalculator.site/payroll-hours-calculator/): multi-employee gross pay summary and CSV export
+- [Monthly Work Hours Calculator](https://timesheetcalculator.site/monthly-hours-calculator/): 2027 monthly weekday hours chart and calculator
+- [How Many Hours in Two Weeks?](https://timesheetcalculator.site/how-many-hours-in-two-weeks/): 80 work hours full-time vs 336 calendar hours
+- [Hours Between Two Times](https://timesheetcalculator.site/hours-between-times/): duration between any two clock times, including overnight
+- [Military Time Timesheet Calculator](https://timesheetcalculator.site/military-time-calculator/): 24-hour (0000–2359) timesheet without AM/PM confusion
+
+## Guides
+- [All Calculators](https://timesheetcalculator.site/calculators/): grouped directory of all 19 time and pay calculators
+- [Blog](https://timesheetcalculator.site/blog/): 20 how-to guides on hours, Excel/Google Sheets templates, payroll, and breaks

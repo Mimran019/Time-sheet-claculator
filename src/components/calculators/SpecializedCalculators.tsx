@@ -1,0 +1,767 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import {
+  calculateClockOut,
+  calculateDayShift,
+  calculatePto,
+  convertDecimalToHoursMinutes,
+  convertHoursMinutesToDecimal,
+} from '@/lib/calc/engine';
+import { TimesheetCalculator } from './TimesheetCalculator';
+
+/* 1. Clock Out Reverse Calculator */
+export function ClockOutCalculator() {
+  const [startTime, setStartTime] = useState('8:30 AM');
+  const [targetHours, setTargetHours] = useState('8');
+  const [breakMin, setBreakMin] = useState('30');
+  const [hoursWorkedSoFar, setHoursWorkedSoFar] = useState('');
+
+  const effectiveTarget =
+    hoursWorkedSoFar.trim() !== '' && !Number.isNaN(Number(hoursWorkedSoFar))
+      ? Math.max(0, 40 - Number(hoursWorkedSoFar))
+      : Number(targetHours);
+
+  const result = useMemo(
+    () => calculateClockOut(startTime, effectiveTarget, Number(breakMin || 0)),
+    [startTime, effectiveTarget, breakMin]
+  );
+
+  return (
+    <section aria-label="Clock Out Calculator" className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-5">
+      <div className="flex flex-wrap gap-2 mb-4">
+        {[
+          { label: '8h Shift', val: '8' },
+          { label: '7.5h Shift', val: '7.5' },
+          { label: 'Half Day (4h)', val: '4' },
+        ].map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            onClick={() => {
+              setHoursWorkedSoFar('');
+              setTargetHours(p.val);
+            }}
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold ${
+              targetHours === p.val && !hoursWorkedSoFar
+                ? 'bg-[#0B2A4A] text-white'
+                : 'bg-[#EEF3F8] text-[#0B2A4A]'
+            }`}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div>
+          <label htmlFor="co-start" className="block text-xs font-semibold text-[#334155] mb-1">
+            Clock In Time
+          </label>
+          <input
+            id="co-start"
+            type="text"
+            value={startTime}
+            onChange={(e) => setStartTime(e.target.value)}
+            className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]"
+          />
+        </div>
+        <div>
+          <label htmlFor="co-target" className="block text-xs font-semibold text-[#334155] mb-1">
+            Target Paid Hours
+          </label>
+          <input
+            id="co-target"
+            type="number"
+            step="0.25"
+            value={targetHours}
+            onChange={(e) => {
+              setHoursWorkedSoFar('');
+              setTargetHours(e.target.value);
+            }}
+            className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]"
+          />
+        </div>
+        <div>
+          <label htmlFor="co-break" className="block text-xs font-semibold text-[#334155] mb-1">
+            Unpaid Lunch / Break (min)
+          </label>
+          <input
+            id="co-break"
+            type="number"
+            min="0"
+            value={breakMin}
+            onChange={(e) => setBreakMin(e.target.value)}
+            className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]"
+          />
+        </div>
+        <div>
+          <label htmlFor="co-40" className="block text-xs font-semibold text-[#334155] mb-1">
+            Or Hours Already Worked (40h cap)
+          </label>
+          <input
+            id="co-40"
+            type="number"
+            step="0.25"
+            placeholder="e.g. 32.5"
+            value={hoursWorkedSoFar}
+            onChange={(e) => setHoursWorkedSoFar(e.target.value)}
+            className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]"
+          />
+        </div>
+      </div>
+
+      <div aria-live="polite" className="mt-5 rounded-xl bg-[#0B2A4A] text-white p-5 flex flex-wrap items-center justify-between gap-4">
+        {result.error ? (
+          <p role="alert" className="text-amber-300 font-semibold">{result.error}</p>
+        ) : (
+          <>
+            <div>
+              <p className="text-xs uppercase tracking-wider text-slate-300">Clock Out At</p>
+              <p className="text-3xl sm:text-4xl font-extrabold text-[#F2A007] mt-1">
+                {result.clockOut12}{' '}
+                {result.isNextDay && (
+                  <span className="text-xs font-bold uppercase px-2 py-1 rounded bg-white/15 text-white align-middle">
+                    Next day
+                  </span>
+                )}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-slate-300">24-Hour Time</p>
+              <p className="text-xl font-bold">{result.clockOut24}</p>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* 2. Time and a Half Calculator */
+export function TimeAndAHalfCalculator() {
+  const [rate, setRate] = useState('20');
+  const [otHours, setOtHours] = useState('5');
+  const [multiplier, setMultiplier] = useState<1.5 | 2>(1.5);
+  const [showSheet, setShowSheet] = useState(false);
+
+  const r = Math.max(0, Number(rate) || 0);
+  const h = Math.max(0, Number(otHours) || 0);
+  const otRate = r * multiplier;
+  const otPay = otRate * h;
+
+  return (
+    <div className="space-y-4">
+      <section aria-label="Time and a Half Calculator" className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label htmlFor="tah-rate" className="block text-xs font-semibold text-[#334155] mb-1">
+              Regular Hourly Wage ($)
+            </label>
+            <input
+              id="tah-rate"
+              type="number"
+              min="0"
+              step="0.25"
+              value={rate}
+              onChange={(e) => setRate(e.target.value)}
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]"
+            />
+          </div>
+          <div>
+            <label htmlFor="tah-hrs" className="block text-xs font-semibold text-[#334155] mb-1">
+              Overtime Hours
+            </label>
+            <input
+              id="tah-hrs"
+              type="number"
+              min="0"
+              step="0.25"
+              value={otHours}
+              onChange={(e) => setOtHours(e.target.value)}
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]"
+            />
+          </div>
+          <div>
+            <span className="block text-xs font-semibold text-[#334155] mb-1">Multiplier</span>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setMultiplier(1.5)}
+                className={`h-11 rounded-lg text-sm font-semibold ${
+                  multiplier === 1.5 ? 'bg-[#0B2A4A] text-white' : 'bg-[#EEF3F8] text-[#0B2A4A]'
+                }`}
+              >
+                1.5x (OT)
+              </button>
+              <button
+                type="button"
+                onClick={() => setMultiplier(2)}
+                className={`h-11 rounded-lg text-sm font-semibold ${
+                  multiplier === 2 ? 'bg-[#0B2A4A] text-white' : 'bg-[#EEF3F8] text-[#0B2A4A]'
+                }`}
+              >
+                2.0x (Double)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div aria-live="polite" className="mt-5 rounded-xl bg-[#0B2A4A] text-white p-5 grid grid-cols-2 gap-4">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-slate-300">Overtime Hourly Rate</p>
+            <p className="text-3xl font-extrabold text-[#F2A007] mt-1">${otRate.toFixed(2)}/hr</p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wider text-slate-300">Total Overtime Pay</p>
+            <p className="text-3xl font-extrabold text-white mt-1">${otPay.toFixed(2)}</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowSheet((v) => !v)}
+          className="mt-3 text-xs font-semibold text-[#0E7C86] underline"
+        >
+          {showSheet ? 'Hide full weekly timesheet' : '+ Add full weekly timesheet below'}
+        </button>
+      </section>
+
+      {showSheet && <TimesheetCalculator preset="overtime" calculatorId="tah-sheet" />}
+    </div>
+  );
+}
+
+/* 3. Decimal Hours Converter + Timesheet */
+export function DecimalHoursCalculator() {
+  const [hours, setHours] = useState('7');
+  const [minutes, setMinutes] = useState('45');
+  const [decInput, setDecInput] = useState('0.40');
+
+  const toDec = useMemo(
+    () => convertHoursMinutesToDecimal(Number(hours || 0), Number(minutes || 0)),
+    [hours, minutes]
+  );
+  const toHM = useMemo(() => convertDecimalToHoursMinutes(Number(decInput || 0)), [decInput]);
+
+  return (
+    <div className="space-y-5">
+      <section aria-label="Decimal Hours Converter" className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="p-4 rounded-xl bg-[#F6F9FC] border border-[#E2E8F0]">
+            <p className="text-sm font-bold text-[#0B2A4A] mb-3">Hours &amp; Minutes → Decimal</p>
+            <div className="grid grid-cols-2 gap-2 mb-3">
+              <div>
+                <label htmlFor="dec-h" className="block text-xs font-medium text-[#475569] mb-1">Hours</label>
+                <input
+                  id="dec-h"
+                  type="number"
+                  min="0"
+                  value={hours}
+                  onChange={(e) => setHours(e.target.value)}
+                  className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white"
+                />
+              </div>
+              <div>
+                <label htmlFor="dec-m" className="block text-xs font-medium text-[#475569] mb-1">Minutes</label>
+                <input
+                  id="dec-m"
+                  type="number"
+                  min="0"
+                  max="59"
+                  value={minutes}
+                  onChange={(e) => setMinutes(e.target.value)}
+                  className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white"
+                />
+              </div>
+            </div>
+            <div className="rounded-lg bg-[#0B2A4A] text-white p-3">
+              <span className="text-xs text-slate-300">Decimal Hours: </span>
+              <strong className="text-xl text-[#F2A007]">{toDec.decimal}</strong>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-[#F6F9FC] border border-[#E2E8F0]">
+            <p className="text-sm font-bold text-[#0B2A4A] mb-3">Decimal → Hours &amp; Minutes</p>
+            <div className="mb-3">
+              <label htmlFor="dec-in" className="block text-xs font-medium text-[#475569] mb-1">Decimal Hours</label>
+              <input
+                id="dec-in"
+                type="number"
+                min="0"
+                step="0.01"
+                value={decInput}
+                onChange={(e) => setDecInput(e.target.value)}
+                className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white"
+              />
+            </div>
+            <div className="rounded-lg bg-[#0E7C86] text-white p-3">
+              <span className="text-xs text-teal-100">Hours &amp; Minutes: </span>
+              <strong className="text-xl">
+                {toHM.hours}h {toHM.minutes}m ({toHM.hhmm})
+              </strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <TimesheetCalculator preset="default" calculatorId="decimal-sheet" />
+    </div>
+  );
+}
+
+/* 4. Hours Between Two Times */
+export function HoursBetweenCalculator() {
+  const [fromTime, setFromTime] = useState('11:00 AM');
+  const [toTime, setToTime] = useState('7:00 PM');
+  const [breakMin, setBreakMin] = useState('0');
+
+  const res = useMemo(
+    () =>
+      calculateDayShift({
+        id: 'between',
+        label: 'Duration',
+        clockIn: fromTime,
+        clockOut: toTime,
+        breakMinutes: breakMin,
+      }),
+    [fromTime, toTime, breakMin]
+  );
+
+  return (
+    <section aria-label="Hours Between Two Times Calculator" className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-5">
+      <div className="flex flex-wrap gap-2 mb-4">
+        {[
+          { label: '9–5', from: '9:00 AM', to: '5:00 PM' },
+          { label: '7–3', from: '7:00 AM', to: '3:00 PM' },
+          { label: '11am–7pm', from: '11:00 AM', to: '7:00 PM' },
+          { label: '10pm–6am', from: '10:00 PM', to: '6:00 AM' },
+        ].map((chip) => (
+          <button
+            key={chip.label}
+            type="button"
+            onClick={() => {
+              setFromTime(chip.from);
+              setToTime(chip.to);
+            }}
+            className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#E6F4F5] text-[#0E7C86] hover:bg-[#0E7C86] hover:text-white"
+          >
+            {chip.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label htmlFor="hb-from" className="block text-xs font-semibold text-[#334155] mb-1">From Time</label>
+          <input
+            id="hb-from"
+            type="text"
+            value={fromTime}
+            onChange={(e) => setFromTime(e.target.value)}
+            className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]"
+          />
+        </div>
+        <div>
+          <label htmlFor="hb-to" className="block text-xs font-semibold text-[#334155] mb-1">To Time</label>
+          <input
+            id="hb-to"
+            type="text"
+            value={toTime}
+            onChange={(e) => setToTime(e.target.value)}
+            className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]"
+          />
+        </div>
+        <div>
+          <label htmlFor="hb-brk" className="block text-xs font-semibold text-[#334155] mb-1">Unpaid Break (min)</label>
+          <input
+            id="hb-brk"
+            type="number"
+            min="0"
+            value={breakMin}
+            onChange={(e) => setBreakMin(e.target.value)}
+            className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]"
+          />
+        </div>
+      </div>
+
+      <div aria-live="polite" className="mt-5 rounded-xl bg-[#0B2A4A] text-white p-5">
+        {res.error ? (
+          <p role="alert" className="text-amber-300 font-semibold">{res.error}</p>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-xs uppercase tracking-wider text-slate-300">Total Duration</p>
+              <p className="text-3xl font-extrabold text-[#F2A007] mt-1">
+                {res.hhmm} ({res.decimal} hrs)
+              </p>
+            </div>
+            {res.isOvernight && (
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FEF5E3] text-[#92400E]">
+                Overnight (Next Day)
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* 5. Time Off / PTO Accrual Calculator */
+export function PtoCalculator() {
+  const [mode, setMode] = useState<'per_hour' | 'per_period' | 'per_year'>('per_hour');
+  const [rate, setRate] = useState('0.0385');
+  const [worked, setWorked] = useState('1040');
+  const [starting, setStarting] = useState('0');
+  const [used, setUsed] = useState('16');
+  const [cap, setCap] = useState('120');
+
+  const res = useMemo(
+    () =>
+      calculatePto({
+        mode,
+        rate: Number(rate || 0),
+        hoursOrPeriodsWorked: Number(worked || 0),
+        startingBalance: Number(starting || 0),
+        ptoUsed: Number(used || 0),
+        carryoverCap: cap.trim() === '' ? null : Number(cap),
+      }),
+    [mode, rate, worked, starting, used, cap]
+  );
+
+  return (
+    <section aria-label="Time Off PTO Accrual Calculator" className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+        <div>
+          <label htmlFor="pto-mode" className="block text-xs font-semibold text-[#334155] mb-1">Accrual Method</label>
+          <select
+            id="pto-mode"
+            value={mode}
+            onChange={(e) => {
+              const m = e.target.value as 'per_hour' | 'per_period' | 'per_year';
+              setMode(m);
+              if (m === 'per_hour') { setRate('0.0385'); setWorked('1040'); }
+              if (m === 'per_period') { setRate('3.08'); setWorked('13'); }
+              if (m === 'per_year') { setRate('80'); setWorked('1'); }
+            }}
+            className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white"
+          >
+            <option value="per_hour">Per Hour Worked</option>
+            <option value="per_period">Per Pay Period</option>
+            <option value="per_year">Front-Loaded Yearly</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="pto-rate" className="block text-xs font-semibold text-[#334155] mb-1">
+            Accrual Rate (hrs)
+          </label>
+          <input
+            id="pto-rate"
+            type="number"
+            step="0.0001"
+            value={rate}
+            onChange={(e) => setRate(e.target.value)}
+            className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]"
+          />
+        </div>
+        {mode !== 'per_year' && (
+          <div>
+            <label htmlFor="pto-worked" className="block text-xs font-semibold text-[#334155] mb-1">
+              {mode === 'per_hour' ? 'Hours Worked' : 'Pay Periods Completed'}
+            </label>
+            <input
+              id="pto-worked"
+              type="number"
+              value={worked}
+              onChange={(e) => setWorked(e.target.value)}
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]"
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label htmlFor="pto-start" className="block text-xs font-semibold text-[#334155] mb-1">Starting Balance (hrs)</label>
+          <input id="pto-start" type="number" value={starting} onChange={(e) => setStarting(e.target.value)} className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]" />
+        </div>
+        <div>
+          <label htmlFor="pto-used" className="block text-xs font-semibold text-[#334155] mb-1">PTO Used (hrs)</label>
+          <input id="pto-used" type="number" value={used} onChange={(e) => setUsed(e.target.value)} className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]" />
+        </div>
+        <div>
+          <label htmlFor="pto-cap" className="block text-xs font-semibold text-[#334155] mb-1">Carryover Cap (hrs)</label>
+          <input id="pto-cap" type="number" value={cap} onChange={(e) => setCap(e.target.value)} className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]" />
+        </div>
+      </div>
+
+      <p className="mt-3 text-xs text-[#475569] bg-[#FEF5E3] border border-[#F2A007]/40 rounded-lg px-3 py-2">
+        Estimate only — your employer&apos;s written PTO policy and payroll ledger are authoritative.
+      </p>
+
+      <div aria-live="polite" className="mt-3 rounded-xl bg-[#0B2A4A] text-white p-5 grid grid-cols-3 gap-3">
+        <div>
+          <p className="text-xs text-slate-300">Earned PTO</p>
+          <p className="text-2xl font-bold">{res.earnedHours.toFixed(2)} h</p>
+        </div>
+        <div>
+          <p className="text-xs text-slate-300">Current Balance</p>
+          <p className="text-2xl font-bold text-[#F2A007]">{res.currentBalance.toFixed(2)} h</p>
+          <p className="text-xs text-slate-300">({(res.currentBalance / 8).toFixed(1)} days)</p>
+        </div>
+        <div>
+          <p className="text-xs text-slate-300">After Carryover Cap</p>
+          <p className="text-2xl font-bold">{res.projectedYearEnd.toFixed(2)} h</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* 6. Payroll Hours Multi-Employee Calculator */
+interface PayrollEmp {
+  id: string;
+  name: string;
+  rate: string;
+  hours: string;
+}
+
+export function PayrollCalculator() {
+  const [employees, setEmployees] = useState<PayrollEmp[]>([
+    { id: '1', name: 'Employee 1', rate: '18', hours: '42.5' },
+    { id: '2', name: 'Employee 2', rate: '22', hours: '40' },
+  ]);
+
+  const computed = useMemo(
+    () =>
+      employees.map((e) => {
+        const rate = Math.max(0, Number(e.rate) || 0);
+        const total = Math.max(0, Number(e.hours) || 0);
+        const reg = Math.min(total, 40);
+        const ot = Math.max(0, total - 40);
+        const gross = reg * rate + ot * rate * 1.5;
+        return { ...e, reg, ot, gross };
+      }),
+    [employees]
+  );
+
+  const totalPayroll = computed.reduce((a, c) => a + c.gross, 0);
+
+  const exportCsv = () => {
+    const rows = ['Name,Hourly Rate,Regular Hours,Overtime Hours,Gross Pay'];
+    computed.forEach((c) => {
+      rows.push(`"${c.name}",${c.rate},${c.reg.toFixed(2)},${c.ot.toFixed(2)},${c.gross.toFixed(2)}`);
+    });
+    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'payroll-summary.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <section aria-label="Payroll Hours Calculator" className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-5">
+      <div className="space-y-2.5">
+        {computed.map((emp, idx) => (
+          <div key={emp.id} className="grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+            <div className="col-span-2 sm:col-span-4">
+              <label htmlFor={`pr-n-${emp.id}`} className="block text-xs font-medium text-[#475569] mb-1">Employee</label>
+              <input
+                id={`pr-n-${emp.id}`}
+                type="text"
+                value={emp.name}
+                onChange={(e) => setEmployees((p) => p.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)))}
+                className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white"
+              />
+            </div>
+            <div className="col-span-1 sm:col-span-3">
+              <label htmlFor={`pr-r-${emp.id}`} className="block text-xs font-medium text-[#475569] mb-1">Rate ($/hr)</label>
+              <input
+                id={`pr-r-${emp.id}`}
+                type="number"
+                step="0.25"
+                value={emp.rate}
+                onChange={(e) => setEmployees((p) => p.map((x, i) => (i === idx ? { ...x, rate: e.target.value } : x)))}
+                className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white"
+              />
+            </div>
+            <div className="col-span-1 sm:col-span-3">
+              <label htmlFor={`pr-h-${emp.id}`} className="block text-xs font-medium text-[#475569] mb-1">Decimal Hours</label>
+              <input
+                id={`pr-h-${emp.id}`}
+                type="number"
+                step="0.01"
+                value={emp.hours}
+                onChange={(e) => setEmployees((p) => p.map((x, i) => (i === idx ? { ...x, hours: e.target.value } : x)))}
+                className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white"
+              />
+            </div>
+            <div className="col-span-2 sm:col-span-2 text-right pb-1">
+              <p className="text-xs text-[#475569]">Gross (OT: {emp.ot.toFixed(2)}h)</p>
+              <p className="text-base font-bold text-[#0B2A4A]">${emp.gross.toFixed(2)}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() =>
+            setEmployees((p) => [...p, { id: String(Date.now()), name: `Employee ${p.length + 1}`, rate: '20', hours: '40' }])
+          }
+          className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#EEF3F8] text-[#0B2A4A]"
+        >
+          + Add Employee
+        </button>
+        <button
+          type="button"
+          onClick={exportCsv}
+          className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#0E7C86] text-white"
+        >
+          Export Payroll CSV
+        </button>
+      </div>
+
+      <div aria-live="polite" className="mt-4 rounded-xl bg-[#0B2A4A] text-white p-4 flex items-center justify-between">
+        <div>
+          <p className="text-xs uppercase tracking-wider text-slate-300">Total Gross Payroll (Before Tax)</p>
+          <p className="text-3xl font-extrabold text-[#F2A007]">${totalPayroll.toFixed(2)}</p>
+        </div>
+        <p className="text-xs text-slate-300">{employees.length} employees</p>
+      </div>
+    </section>
+  );
+}
+
+/* 7. Monthly Hours Calculator (2027) */
+const MONTHS_2027 = [
+  { name: 'January 2027', weekdays: 21 },
+  { name: 'February 2027', weekdays: 20 },
+  { name: 'March 2027', weekdays: 23 },
+  { name: 'April 2027', weekdays: 22 },
+  { name: 'May 2027', weekdays: 21 },
+  { name: 'June 2027', weekdays: 22 },
+  { name: 'July 2027', weekdays: 22 },
+  { name: 'August 2027', weekdays: 22 },
+  { name: 'September 2027', weekdays: 22 },
+  { name: 'October 2027', weekdays: 21 },
+  { name: 'November 2027', weekdays: 22 },
+  { name: 'December 2027', weekdays: 23 },
+];
+
+export function MonthlyHoursCalculator() {
+  const [monthIdx, setMonthIdx] = useState(0);
+  const [dailyHours, setDailyHours] = useState('8');
+  const [holidays, setHolidays] = useState('0');
+  const [showDetailed, setShowDetailed] = useState(false);
+
+  const selected = MONTHS_2027[monthIdx];
+  const workdays = Math.max(0, selected.weekdays - Math.max(0, Number(holidays || 0)));
+  const totalHours = workdays * Math.max(0, Number(dailyHours || 0));
+
+  return (
+    <div className="space-y-4">
+      <section aria-label="Monthly Work Hours Calculator" className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label htmlFor="mo-pick" className="block text-xs font-semibold text-[#334155] mb-1">Month (2027)</label>
+            <select
+              id="mo-pick"
+              value={monthIdx}
+              onChange={(e) => setMonthIdx(Number(e.target.value))}
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white"
+            >
+              {MONTHS_2027.map((m, i) => (
+                <option key={m.name} value={i}>{m.name} ({m.weekdays} weekdays)</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="mo-daily" className="block text-xs font-semibold text-[#334155] mb-1">Hours per Day</label>
+            <input id="mo-daily" type="number" step="0.5" value={dailyHours} onChange={(e) => setDailyHours(e.target.value)} className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]" />
+          </div>
+          <div>
+            <label htmlFor="mo-hol" className="block text-xs font-semibold text-[#334155] mb-1">Unpaid Holidays</label>
+            <input id="mo-hol" type="number" min="0" value={holidays} onChange={(e) => setHolidays(e.target.value)} className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]" />
+          </div>
+        </div>
+
+        <div aria-live="polite" className="mt-4 rounded-xl bg-[#0B2A4A] text-white p-5 flex items-center justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-slate-300">{selected.name} Work Hours</p>
+            <p className="text-3xl font-extrabold text-[#F2A007]">{totalHours.toFixed(2)} hours</p>
+          </div>
+          <p className="text-sm text-slate-300">{workdays} workdays</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowDetailed((v) => !v)}
+          className="mt-3 text-xs font-semibold text-[#0E7C86] underline"
+        >
+          {showDetailed ? 'Hide detailed timesheet' : '+ Open detailed timesheet'}
+        </button>
+      </section>
+
+      {showDetailed && <TimesheetCalculator preset="biweekly" calculatorId="monthly-sheet" />}
+    </div>
+  );
+}
+
+/* 8. Two Weeks Answer + Mini Calculator */
+export function TwoWeeksHoursCalculator() {
+  const [hoursPerDay, setHoursPerDay] = useState('8');
+  const [daysInTwoWeeks, setDaysInTwoWeeks] = useState('10');
+  const [breakMin, setBreakMin] = useState('0');
+
+  const netPerDay = Math.max(0, Number(hoursPerDay || 0) - Number(breakMin || 0) / 60);
+  const total = netPerDay * Math.max(0, Number(daysInTwoWeeks || 0));
+
+  return (
+    <section aria-label="Hours in Two Weeks Calculator" className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-5">
+      <div className="flex flex-wrap gap-2 mb-4">
+        {[
+          { label: 'Full-Time (40h/wk)', h: '8', d: '10' },
+          { label: 'Part-Time (25h/wk)', h: '5', d: '10' },
+          { label: '36-Hour Weeks (3x12h)', h: '12', d: '6' },
+        ].map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            onClick={() => { setHoursPerDay(p.h); setDaysInTwoWeeks(p.d); }}
+            className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#E6F4F5] text-[#0E7C86] hover:bg-[#0E7C86] hover:text-white"
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label htmlFor="tw-h" className="block text-xs font-semibold text-[#334155] mb-1">Hours per Shift</label>
+          <input id="tw-h" type="number" step="0.5" value={hoursPerDay} onChange={(e) => setHoursPerDay(e.target.value)} className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]" />
+        </div>
+        <div>
+          <label htmlFor="tw-d" className="block text-xs font-semibold text-[#334155] mb-1">Shifts in 2 Weeks</label>
+          <input id="tw-d" type="number" min="0" max="14" value={daysInTwoWeeks} onChange={(e) => setDaysInTwoWeeks(e.target.value)} className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]" />
+        </div>
+        <div>
+          <label htmlFor="tw-b" className="block text-xs font-semibold text-[#334155] mb-1">Unpaid Break / Shift (min)</label>
+          <input id="tw-b" type="number" min="0" value={breakMin} onChange={(e) => setBreakMin(e.target.value)} className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1]" />
+        </div>
+      </div>
+
+      <div aria-live="polite" className="mt-4 rounded-xl bg-[#0B2A4A] text-white p-5 flex items-center justify-between">
+        <div>
+          <p className="text-xs uppercase tracking-wider text-slate-300">Work Hours in Two Weeks</p>
+          <p className="text-3xl font-extrabold text-[#F2A007]">{total.toFixed(2)} hours</p>
+        </div>
+        <p className="text-xs text-slate-300">336 calendar hours in 14 days</p>
+      </div>
+    </section>
+  );
+}
