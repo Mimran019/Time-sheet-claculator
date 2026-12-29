@@ -26,6 +26,11 @@ npm run build
 ```
 The static site is generated in `out/`.
 
+### Cloudflare Deployment (Static Assets)
+Configured via `wrangler.jsonc` (`assets.directory = "./out"`, `not_found_handling = "404-page"` — no OpenNext):
+- **Build command:** `npm run build`
+- **Deploy command:** `npx wrangler deploy`
+
 ## Architecture
 - **48 Indexable URLs:**
   - `19` Tool & Answer pages (including `/`)
