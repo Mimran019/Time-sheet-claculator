@@ -17,6 +17,8 @@ export interface DayInput {
   lunchOut?: string;
   lunchIn?: string;
   isPaidBreak?: boolean;
+  isHoliday?: boolean;
+  amPmConfirmed?: boolean;
   // Optional second shift
   clockIn2?: string;
   clockOut2?: string;
@@ -28,7 +30,9 @@ export interface DayResult {
   isEmpty: boolean;
   error: string | null;
   pmSuggestion: string | null;
+  needsAmPmConfirm: boolean;
   isOvernight: boolean;
+  isHoliday: boolean;
   grossMinutes: number;
   breakMinutes: number;
   paidMinutes: number;
@@ -47,8 +51,10 @@ export interface WeekResult {
   regularMinutes: number;
   overtime15Minutes: number;
   overtime20Minutes: number;
+  holidayMinutes: number;
   regularPay: number;
   overtimePay: number;
+  holidayPay: number;
   grossPay: number;
   hasErrors: boolean;
 }
@@ -153,88 +159,72 @@ export function formatMinutes24(minutesOfDay: number): string {
   return `${String(h).padStart(2, '0')}${String(m).padStart(2, '0')}`;
 }
 
+/**
+ * Normalize shorthand like "530p" -> "5:30 PM" or "9" -> "9:00 AM"
+ */
+export function normalizeTimeInput(raw: string, is24Hour = false): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const parsed = parseTimeInput(trimmed);
+  if (!parsed.value) return raw;
+  return is24Hour ? parsed.value.formatted24 : parsed.value.formatted12;
+}
+
+/**
+ * Set AM or PM on an existing time string
+ */
+export function setTimeMeridiem(raw: string, meridiem: 'AM' | 'PM'): string {
+  const parsed = parseTimeInput(raw);
+  if (!parsed.value) return raw;
+  const h24 = Math.floor(parsed.value.minutes / 60);
+  const m = parsed.value.minutes % 60;
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${meridiem}`;
+}
+
 export function calculateDayShift(
   day: DayInput,
-  rounding: RoundingMode = 'none'
+  rounding: RoundingMode = 'none',
+  is24HourMode = false
 ): DayResult {
   const inTrim = day.clockIn.trim();
   const outTrim = day.clockOut.trim();
+  const isHoliday = Boolean(day.isHoliday);
+
+  const emptyResult = (error: string | null, isEmpty = false): DayResult => ({
+    id: day.id,
+    label: day.label,
+    isEmpty,
+    error,
+    pmSuggestion: null,
+    needsAmPmConfirm: false,
+    isOvernight: false,
+    isHoliday,
+    grossMinutes: 0,
+    breakMinutes: 0,
+    paidMinutes: 0,
+    hhmm: '0:00',
+    decimal: '0.00',
+    regularMinutes: 0,
+    overtime15Minutes: 0,
+    overtime20Minutes: 0,
+  });
 
   if (!inTrim && !outTrim) {
-    return {
-      id: day.id,
-      label: day.label,
-      isEmpty: true,
-      error: null,
-      pmSuggestion: null,
-      isOvernight: false,
-      grossMinutes: 0,
-      breakMinutes: 0,
-      paidMinutes: 0,
-      hhmm: '0:00',
-      decimal: '0.00',
-      regularMinutes: 0,
-      overtime15Minutes: 0,
-      overtime20Minutes: 0,
-    };
+    return emptyResult(null, true);
   }
 
   if (!inTrim || !outTrim) {
-    return {
-      id: day.id,
-      label: day.label,
-      isEmpty: false,
-      error: 'Both clock in and clock out times are required',
-      pmSuggestion: null,
-      isOvernight: false,
-      grossMinutes: 0,
-      breakMinutes: 0,
-      paidMinutes: 0,
-      hhmm: '0:00',
-      decimal: '0.00',
-      regularMinutes: 0,
-      overtime15Minutes: 0,
-      overtime20Minutes: 0,
-    };
+    return emptyResult('Both clock in and clock out times are required');
   }
 
   const parsedIn = parseTimeInput(inTrim);
   const parsedOut = parseTimeInput(outTrim);
   if (parsedIn.error || !parsedIn.value) {
-    return {
-      id: day.id,
-      label: day.label,
-      isEmpty: false,
-      error: `Clock in: ${parsedIn.error}`,
-      pmSuggestion: null,
-      isOvernight: false,
-      grossMinutes: 0,
-      breakMinutes: 0,
-      paidMinutes: 0,
-      hhmm: '0:00',
-      decimal: '0.00',
-      regularMinutes: 0,
-      overtime15Minutes: 0,
-      overtime20Minutes: 0,
-    };
+    return emptyResult(`Clock in: ${parsedIn.error}`);
   }
   if (parsedOut.error || !parsedOut.value) {
-    return {
-      id: day.id,
-      label: day.label,
-      isEmpty: false,
-      error: `Clock out: ${parsedOut.error}`,
-      pmSuggestion: null,
-      isOvernight: false,
-      grossMinutes: 0,
-      breakMinutes: 0,
-      paidMinutes: 0,
-      hhmm: '0:00',
-      decimal: '0.00',
-      regularMinutes: 0,
-      overtime15Minutes: 0,
-      overtime20Minutes: 0,
-    };
+    return emptyResult(`Clock out: ${parsedOut.error}`);
   }
 
   const inRounded = roundMinutes(parsedIn.value.minutes, rounding);
@@ -242,11 +232,12 @@ export function calculateDayShift(
 
   let pmSuggestion: string | null = null;
   if (
+    !is24HourMode &&
     !parsedOut.value.hasMeridiem &&
     parsedOut.value.minutes < 12 * 60 &&
     parsedOut.value.minutes < parsedIn.value.minutes
   ) {
-    pmSuggestion = `Entered ${parsedOut.value.formatted12} as 24-hour. Did you mean ${formatMinutes12(
+    pmSuggestion = `Entered ${parsedOut.value.formatted12} without AM/PM. Did you mean ${formatMinutes12(
       parsedOut.value.minutes + 12 * 60
     )}?`;
   }
@@ -258,45 +249,22 @@ export function calculateDayShift(
     isOvernight = true;
   }
 
+  // Unrealistic day (>= 16 hours) without explicit AM/PM -> require user confirmation before counting
+  const needsAmPmConfirm =
+    !is24HourMode &&
+    !day.amPmConfirmed &&
+    (!parsedIn.value.hasMeridiem || !parsedOut.value.hasMeridiem) &&
+    shiftMinutes >= 16 * 60;
+
   // Optional second shift
   if (day.clockIn2?.trim() || day.clockOut2?.trim()) {
     if (!day.clockIn2?.trim() || !day.clockOut2?.trim()) {
-      return {
-        id: day.id,
-        label: day.label,
-        isEmpty: false,
-        error: 'Second shift requires both clock in and clock out',
-        pmSuggestion,
-        isOvernight,
-        grossMinutes: 0,
-        breakMinutes: 0,
-        paidMinutes: 0,
-        hhmm: '0:00',
-        decimal: '0.00',
-        regularMinutes: 0,
-        overtime15Minutes: 0,
-        overtime20Minutes: 0,
-      };
+      return emptyResult('Second shift requires both clock in and clock out');
     }
     const pIn2 = parseTimeInput(day.clockIn2);
     const pOut2 = parseTimeInput(day.clockOut2);
     if (pIn2.error || !pIn2.value || pOut2.error || !pOut2.value) {
-      return {
-        id: day.id,
-        label: day.label,
-        isEmpty: false,
-        error: 'Invalid second shift time',
-        pmSuggestion,
-        isOvernight,
-        grossMinutes: 0,
-        breakMinutes: 0,
-        paidMinutes: 0,
-        hhmm: '0:00',
-        decimal: '0.00',
-        regularMinutes: 0,
-        overtime15Minutes: 0,
-        overtime20Minutes: 0,
-      };
+      return emptyResult('Invalid second shift time');
     }
     let shift2 = roundMinutes(pOut2.value.minutes, rounding) - roundMinutes(pIn2.value.minutes, rounding);
     if (shift2 < 0) {
@@ -307,22 +275,7 @@ export function calculateDayShift(
   }
 
   if (shiftMinutes > 1440) {
-    return {
-      id: day.id,
-      label: day.label,
-      isEmpty: false,
-      error: 'Shift cannot exceed 24 hours',
-      pmSuggestion,
-      isOvernight,
-      grossMinutes: 0,
-      breakMinutes: 0,
-      paidMinutes: 0,
-      hhmm: '0:00',
-      decimal: '0.00',
-      regularMinutes: 0,
-      overtime15Minutes: 0,
-      overtime20Minutes: 0,
-    };
+    return emptyResult('Shift cannot exceed 24 hours');
   }
 
   // Break calculation: either explicit lunchOut/lunchIn or breakMinutes
@@ -331,22 +284,7 @@ export function calculateDayShift(
     const lOut = parseTimeInput(day.lunchOut);
     const lIn = parseTimeInput(day.lunchIn);
     if (lOut.error || !lOut.value || lIn.error || !lIn.value) {
-      return {
-        id: day.id,
-        label: day.label,
-        isEmpty: false,
-        error: 'Invalid lunch out/in time',
-        pmSuggestion,
-        isOvernight,
-        grossMinutes: shiftMinutes,
-        breakMinutes: 0,
-        paidMinutes: 0,
-        hhmm: '0:00',
-        decimal: '0.00',
-        regularMinutes: 0,
-        overtime15Minutes: 0,
-        overtime20Minutes: 0,
-      };
+      return emptyResult('Invalid lunch out/in time');
     }
     let lDiff = lIn.value.minutes - lOut.value.minutes;
     if (lDiff < 0) lDiff += 1440;
@@ -354,43 +292,13 @@ export function calculateDayShift(
   } else {
     const parsedBreak = Number(day.breakMinutes || 0);
     if (Number.isNaN(parsedBreak) || parsedBreak < 0) {
-      return {
-        id: day.id,
-        label: day.label,
-        isEmpty: false,
-        error: 'Break minutes cannot be negative',
-        pmSuggestion,
-        isOvernight,
-        grossMinutes: shiftMinutes,
-        breakMinutes: 0,
-        paidMinutes: 0,
-        hhmm: '0:00',
-        decimal: '0.00',
-        regularMinutes: 0,
-        overtime15Minutes: 0,
-        overtime20Minutes: 0,
-      };
+      return emptyResult('Break minutes cannot be negative');
     }
     unpaidBreak = day.isPaidBreak ? 0 : Math.round(parsedBreak);
   }
 
   if (unpaidBreak >= shiftMinutes && shiftMinutes > 0) {
-    return {
-      id: day.id,
-      label: day.label,
-      isEmpty: false,
-      error: 'Unpaid break must be less than shift duration',
-      pmSuggestion,
-      isOvernight,
-      grossMinutes: shiftMinutes,
-      breakMinutes: unpaidBreak,
-      paidMinutes: 0,
-      hhmm: '0:00',
-      decimal: '0.00',
-      regularMinutes: 0,
-      overtime15Minutes: 0,
-      overtime20Minutes: 0,
-    };
+    return emptyResult('Unpaid break must be less than shift duration');
   }
 
   const paidMinutes = Math.max(0, shiftMinutes - unpaidBreak);
@@ -401,13 +309,15 @@ export function calculateDayShift(
     isEmpty: false,
     error: null,
     pmSuggestion,
+    needsAmPmConfirm,
     isOvernight,
+    isHoliday,
     grossMinutes: shiftMinutes,
     breakMinutes: unpaidBreak,
     paidMinutes,
     hhmm: formatMinutesHHMM(paidMinutes),
     decimal: formatMinutesDecimal(paidMinutes),
-    regularMinutes: paidMinutes,
+    regularMinutes: isHoliday ? 0 : paidMinutes,
     overtime15Minutes: 0,
     overtime20Minutes: 0,
   };
@@ -419,37 +329,51 @@ export interface WeekOptions {
   hourlyRate?: number;
   customThresholdHours?: number;
   customMultiplier?: number;
+  holidayMultiplier?: number;
+  is24HourMode?: boolean;
 }
 
 export function calculateWeek(daysInput: DayInput[], opts: WeekOptions = {}): WeekResult {
   const rounding = opts.rounding ?? 'none';
   const overtimeMode = opts.overtimeMode ?? 'federal';
+  const is24HourMode = opts.is24HourMode ?? false;
   const rate = typeof opts.hourlyRate === 'number' && !Number.isNaN(opts.hourlyRate) && opts.hourlyRate >= 0
     ? opts.hourlyRate
     : 0;
   const customThresholdMin = Math.max(0, (opts.customThresholdHours ?? 40) * 60);
   const customMult = opts.customMultiplier ?? 1.5;
+  const holidayMult = typeof opts.holidayMultiplier === 'number' && !Number.isNaN(opts.holidayMultiplier) && opts.holidayMultiplier >= 0
+    ? opts.holidayMultiplier
+    : 1.5;
 
-  const days = daysInput.map((d) => calculateDayShift(d, rounding));
+  const days = daysInput.map((d) => calculateDayShift(d, rounding, is24HourMode));
   const hasErrors = days.some((d) => d.error !== null);
-  const totalPaidMinutes = days.reduce((acc, d) => acc + d.paidMinutes, 0);
+
+  // Exclude unconfirmed unrealistic AM/PM rows from totals
+  const countedDays = days.filter((d) => !d.needsAmPmConfirm);
+  const totalPaidMinutes = countedDays.reduce((acc, d) => acc + d.paidMinutes, 0);
+  const holidayMinutes = countedDays
+    .filter((d) => d.isHoliday)
+    .reduce((acc, d) => acc + d.paidMinutes, 0);
+  const nonHolidayDays = countedDays.filter((d) => !d.isHoliday);
+  const nonHolidayMinutes = nonHolidayDays.reduce((acc, d) => acc + d.paidMinutes, 0);
 
   let regularMinutes = 0;
   let overtime15Minutes = 0;
   let overtime20Minutes = 0;
 
   if (overtimeMode === 'none') {
-    regularMinutes = totalPaidMinutes;
+    regularMinutes = nonHolidayMinutes;
   } else if (overtimeMode === 'federal') {
-    regularMinutes = Math.min(totalPaidMinutes, 40 * 60);
-    overtime15Minutes = Math.max(0, totalPaidMinutes - 40 * 60);
+    regularMinutes = Math.min(nonHolidayMinutes, 40 * 60);
+    overtime15Minutes = Math.max(0, nonHolidayMinutes - 40 * 60);
   } else if (overtimeMode === 'custom') {
-    regularMinutes = Math.min(totalPaidMinutes, customThresholdMin);
-    overtime15Minutes = Math.max(0, totalPaidMinutes - customThresholdMin);
+    regularMinutes = Math.min(nonHolidayMinutes, customThresholdMin);
+    overtime15Minutes = Math.max(0, nonHolidayMinutes - customThresholdMin);
   } else if (overtimeMode === 'california') {
     let workedDaysCount = 0;
     let runningRegular = 0;
-    for (const d of days) {
+    for (const d of nonHolidayDays) {
       if (d.paidMinutes <= 0) continue;
       workedDaysCount += 1;
       let dayReg = 0;
@@ -486,7 +410,8 @@ export function calculateWeek(daysInput: DayInput[], opts: WeekOptions = {}): We
   const mult15 = overtimeMode === 'custom' ? customMult : 1.5;
   const regularPay = (regularMinutes / 60) * rate;
   const overtimePay = (overtime15Minutes / 60) * rate * mult15 + (overtime20Minutes / 60) * rate * 2.0;
-  const grossPay = regularPay + overtimePay;
+  const holidayPay = (holidayMinutes / 60) * rate * holidayMult;
+  const grossPay = regularPay + overtimePay + holidayPay;
 
   return {
     days,
@@ -496,8 +421,10 @@ export function calculateWeek(daysInput: DayInput[], opts: WeekOptions = {}): We
     regularMinutes,
     overtime15Minutes,
     overtime20Minutes,
+    holidayMinutes,
     regularPay,
     overtimePay,
+    holidayPay,
     grossPay,
     hasErrors,
   };

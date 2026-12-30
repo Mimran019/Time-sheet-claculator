@@ -27,7 +27,6 @@ const TOOL_LINKS = [
 const TRUST_LINKS = [
   { href: '/calculators/', label: 'All Calculators' },
   { href: '/blog/', label: 'Blog & Guides' },
-  { href: '/write-for-us/', label: 'Write for Us' },
   { href: '/about/', label: 'About' },
   { href: '/contact/', label: 'Contact' },
   { href: '/privacy-policy/', label: 'Privacy Policy' },

@@ -93,6 +93,7 @@ export function buildBlogPostingSchema(opts: {
   url: string;
   datePublished: string;
   dateModified: string;
+  image?: string;
   breadcrumbs: BreadcrumbItem[];
   faqs: FaqItem[];
 }) {
@@ -110,7 +111,7 @@ export function buildBlogPostingSchema(opts: {
         name: 'TimeSheet Calculator Team',
       },
       publisher: { '@id': ORG_ID },
-      image: `${SITE_URL}/logo.png`,
+      image: opts.image || `${SITE_URL}/logo.png`,
     },
     {
       '@type': 'BreadcrumbList',

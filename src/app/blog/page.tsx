@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ALL_BLOG_POSTS } from '@/data/blogs';
 import { buildItemListSchema, SITE_URL } from '@/lib/schema';
 import { TimesheetCalculator } from '@/components/calculators/TimesheetCalculator';
+import { FaqAccordion } from '@/components/FaqAccordion';
 
 export const metadata: Metadata = {
   title: 'Time Sheet & Payroll Guides | TimeSheet Calculator Blog',
@@ -84,13 +85,23 @@ export default function BlogHubPage() {
                   <Link
                     key={post.slug}
                     href={`/blog/${post.slug}/`}
-                    className="block rounded-xl bg-white border border-[#CBD5E1] p-4 hover:border-[#0E7C86] hover:shadow-sm transition-all"
+                    className="block rounded-xl bg-white border border-[#CBD5E1] overflow-hidden hover:border-[#0E7C86] card-elevated"
                   >
-                    <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#E6F4F5] text-[#0E7C86] mb-2">
-                      {post.category}
-                    </span>
-                    <h3 className="font-bold text-[#0B2A4A] text-base leading-snug">{post.title}</h3>
-                    <p className="text-xs text-[#475569] mt-1.5 line-clamp-2">{post.directAnswer}</p>
+                    <img
+                      src={`/images/blog/${post.slug}.svg`}
+                      alt={`${post.title} featured illustration`}
+                      width={1200}
+                      height={630}
+                      loading="lazy"
+                      className="w-full h-36 object-cover border-b border-[#E2E8F0]"
+                    />
+                    <div className="p-4">
+                      <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#E6F4F5] text-[#0E7C86] mb-2">
+                        {post.category}
+                      </span>
+                      <h3 className="font-bold text-[#0B2A4A] text-base leading-snug">{post.title}</h3>
+                      <p className="text-xs text-[#475569] mt-1.5 line-clamp-2">{post.directAnswer}</p>
+                    </div>
                   </Link>
                 ))}
               </div>
@@ -101,12 +112,7 @@ export default function BlogHubPage() {
         {/* Blog Index FAQ */}
         <section className="space-y-3">
           <h2 className="text-xl font-bold text-[#0B2A4A]">Frequently Asked Questions</h2>
-          {BLOG_INDEX_FAQS.map((f, i) => (
-            <div key={i} className="rounded-xl bg-white border border-[#CBD5E1] p-4">
-              <h3 className="font-bold text-[#0B2A4A] text-base">{f.question}</h3>
-              <p className="text-sm text-[#334155] mt-1.5">{f.answer}</p>
-            </div>
-          ))}
+          <FaqAccordion faqs={BLOG_INDEX_FAQS} />
         </section>
       </div>
     </>

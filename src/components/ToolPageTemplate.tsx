@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { BreadcrumbItem, buildToolPageSchema, FaqItem, SITE_URL } from '@/lib/schema';
 import { SectionIllustration } from './Illustrations';
+import { FaqAccordion } from './FaqAccordion';
 
 export interface ToolTopicSection {
   heading: string;
@@ -115,11 +116,21 @@ export function ToolPageTemplate({ data, calculator, extraBottomSection }: ToolP
             </nav>
           )}
 
-          <div className="mb-5">
-            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#0B2A4A]">
-              {data.h1}
-            </h1>
-            <p className="text-sm sm:text-base text-[#334155] mt-1.5 max-w-3xl">{data.subtitle}</p>
+          <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0B2A4A] leading-tight">
+                {data.h1}
+              </h1>
+              <p className="text-base sm:text-lg text-[#334155] mt-2 max-w-3xl">{data.subtitle}</p>
+            </div>
+            {/* Compact Hero Illustration visible in first screen on mobile/tablet */}
+            <div className="lg:hidden shrink-0">
+              <SectionIllustration
+                kind="payroll"
+                alt={`${data.h1} hero illustration`}
+                className="!my-0 max-w-[160px]"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -129,6 +140,15 @@ export function ToolPageTemplate({ data, calculator, extraBottomSection }: ToolP
 
             {/* Desktop Sidebar (1024+) inside Hero/Top */}
             <aside className="hidden lg:block lg:col-span-4 space-y-5 no-print">
+              {/* Hero Illustration beside calculator on desktop */}
+              <div className="rounded-2xl bg-white/80 dark:bg-[#1E293B]/80 backdrop-blur border border-[#CBD5E1] dark:border-[#334155] p-4 flex items-center justify-center card-elevated">
+                <SectionIllustration
+                  kind="payroll"
+                  alt={`${data.h1} visual overview`}
+                  className="!my-0"
+                />
+              </div>
+
               <div className="rounded-2xl bg-white border border-[#CBD5E1] p-5 card-elevated">
                 <p className="text-sm font-bold text-[#0B2A4A] mb-3">Popular Time Calculators</p>
                 <ul className="space-y-2 text-sm">
@@ -174,10 +194,6 @@ export function ToolPageTemplate({ data, calculator, extraBottomSection }: ToolP
                   </Link>
                 </div>
               </div>
-
-              <div className="ad-slot-reserved ad-slot-sidebar" aria-hidden="true">
-                <span>Reserved Desktop Sidebar Slot</span>
-              </div>
             </aside>
           </div>
         </div>
@@ -186,10 +202,6 @@ export function ToolPageTemplate({ data, calculator, extraBottomSection }: ToolP
       {/* Main Content Body */}
       <div className="max-w-6xl mx-auto px-4 py-8">
         <article className="max-w-4xl space-y-10 min-w-0">
-          {/* AdSense-ready reserved slot below hero (zero CLS) */}
-          <div className="ad-slot-reserved no-print" aria-hidden="true">
-            <span>Reserved Sponsor Slot (90px min-height — zero layout shift)</span>
-          </div>
 
           {data.hasLabourLawDisclaimer && (
             <div className="rounded-xl border border-[#F2A007]/50 bg-[#FEF5E3] px-4 py-3 text-sm text-[#78350F]">
@@ -474,17 +486,12 @@ export function ToolPageTemplate({ data, calculator, extraBottomSection }: ToolP
 
           {extraBottomSection}
 
-          {/* 13. FAQ's (visible HTML matching FAQPage schema word-for-word) */}
+          {/* 13. FAQ's (closed accordion by default, matching FAQPage schema word-for-word) */}
           <section>
             <h2 className="text-xl font-bold text-[#0B2A4A] mb-3">Frequently Asked Questions</h2>
             <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-              <div className="md:col-span-8 space-y-3">
-                {data.faqs.map((faq, idx) => (
-                  <div key={idx} className="rounded-xl bg-white border border-[#CBD5E1] p-4 card-elevated">
-                    <h3 className="font-bold text-[#0B2A4A] text-base">{faq.question}</h3>
-                    <p className="text-sm text-[#334155] mt-1.5 leading-relaxed">{faq.answer}</p>
-                  </div>
-                ))}
+              <div className="md:col-span-8">
+                <FaqAccordion faqs={data.faqs} />
               </div>
               <div className="md:col-span-4 flex justify-center">
                 <SectionIllustration
@@ -507,9 +514,9 @@ export function ToolPageTemplate({ data, calculator, extraBottomSection }: ToolP
           {/* 15. GET IN TOUCH */}
           <section className="rounded-2xl bg-pattern-graph border border-[#0E7C86]/30 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <h2 className="text-lg font-bold text-[#0B2A4A]">Get in Touch or Contribute</h2>
+              <h2 className="text-lg font-bold text-[#0B2A4A]">Get in Touch</h2>
               <p className="text-sm text-[#334155] mt-1">
-                Have a question, feature request, or payroll guide to share? Reach our team anytime.
+                Have a question, feature request, or bug report? Reach our team anytime.
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5 shrink-0">
@@ -520,10 +527,10 @@ export function ToolPageTemplate({ data, calculator, extraBottomSection }: ToolP
                 Contact Us
               </Link>
               <Link
-                href="/write-for-us/"
+                href="/calculators/"
                 className="px-4 py-2.5 rounded-lg text-sm font-semibold bg-[#0E7C86] text-white hover:bg-[#0B656D] transition-colors tap-target inline-flex items-center"
               >
-                Write for Us
+                All Calculators
               </Link>
             </div>
           </section>

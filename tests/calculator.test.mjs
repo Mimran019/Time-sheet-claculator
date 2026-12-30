@@ -210,3 +210,27 @@ test('QA 13: Invalid input -> inline error, no NaN/Infinity', () => {
   assert.ok(breakTooLong.error);
   assert.equal(breakTooLong.hhmm, '0:00');
 });
+
+test('QA 14: Holiday hours tracked separately and not double-counted in overtime', () => {
+  const days = [
+    { id: 'd1', label: 'Mon', clockIn: '8:00 AM', clockOut: '4:30 PM', breakMinutes: 30, isHoliday: true },
+    { id: 'd2', label: 'Tue', clockIn: '8:00 AM', clockOut: '4:30 PM', breakMinutes: 30 },
+    { id: 'd3', label: 'Wed', clockIn: '8:00 AM', clockOut: '4:30 PM', breakMinutes: 30 },
+    { id: 'd4', label: 'Thu', clockIn: '8:00 AM', clockOut: '4:30 PM', breakMinutes: 30 },
+    { id: 'd5', label: 'Fri', clockIn: '8:00 AM', clockOut: '4:30 PM', breakMinutes: 30 },
+    { id: 'd6', label: 'Sat', clockIn: '8:00 AM', clockOut: '12:00 PM', breakMinutes: 0 },
+  ];
+  const week = calculateWeek(days, { hourlyRate: 20, holidayMultiplier: 1.5 });
+  assert.equal(week.holidayMinutes, 8 * 60);
+  assert.equal(week.regularMinutes, 36 * 60);
+  assert.equal(week.overtime15Minutes, 0);
+  assert.equal(week.holidayPay, 240);
+});
+
+test('QA 15: Unrealistic day without AM/PM (>=16h) excluded until confirmed', () => {
+  const week = calculateWeek([
+    { id: 'd1', label: 'Mon', clockIn: '9:00', clockOut: '5:00', breakMinutes: 0 },
+  ]);
+  assert.equal(week.days[0].needsAmPmConfirm, true);
+  assert.equal(week.totalPaidMinutes, 0);
+});

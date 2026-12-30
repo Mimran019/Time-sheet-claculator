@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { buildBlogPostingSchema, FaqItem, SITE_URL } from '@/lib/schema';
 import { SectionIllustration } from './Illustrations';
 import { TimesheetCalculator } from './calculators/TimesheetCalculator';
+import { FaqAccordion } from './FaqAccordion';
 
 export type BlogCategory = 'Guides' | 'Overtime' | 'Payroll' | 'Excel';
 
@@ -39,12 +40,14 @@ export interface BlogPostData {
 
 export function BlogPostTemplate({ post }: { post: BlogPostData }) {
   const fullUrl = `${SITE_URL}/blog/${post.slug}/`;
+  const featuredImageUrl = `${SITE_URL}/images/blog/${post.slug}.svg`;
   const schema = buildBlogPostingSchema({
     title: post.title,
     description: post.metaDescription,
     url: fullUrl,
     datePublished: post.datePublished,
     dateModified: post.dateModified,
+    image: featuredImageUrl,
     breadcrumbs: [
       { name: 'Home', url: `${SITE_URL}/` },
       { name: 'Blog', url: `${SITE_URL}/blog/` },
@@ -78,6 +81,17 @@ export function BlogPostTemplate({ post }: { post: BlogPostData }) {
               By <strong>TimeSheet Calculator Team</strong> &middot; Updated {post.dateModified}
             </p>
           </header>
+
+          {/* Featured Illustration */}
+          <figure className="overflow-hidden rounded-2xl border border-[#CBD5E1] dark:border-[#334155] bg-white">
+            <img
+              src={`/images/blog/${post.slug}.svg`}
+              alt={`${post.title} illustration`}
+              width={1200}
+              height={630}
+              className="w-full h-auto block"
+            />
+          </figure>
 
           {/* Compact interactive tool in hero */}
           <TimesheetCalculator preset="compact" calculatorId={`blog-${post.slug}`} />
@@ -204,12 +218,7 @@ export function BlogPostTemplate({ post }: { post: BlogPostData }) {
           {/* FAQ */}
           <section id="faq" className="space-y-3 pt-2">
             <h2 className="text-xl font-bold text-[#0B2A4A]">Frequently Asked Questions</h2>
-            {post.faqs.map((f, i) => (
-              <div key={i} className="rounded-xl bg-white border border-[#CBD5E1] p-4">
-                <h3 className="font-bold text-[#0B2A4A] text-base">{f.question}</h3>
-                <p className="text-sm text-[#334155] mt-1.5 leading-relaxed">{f.answer}</p>
-              </div>
-            ))}
+            <FaqAccordion faqs={post.faqs} />
           </section>
 
           {/* Related Posts */}

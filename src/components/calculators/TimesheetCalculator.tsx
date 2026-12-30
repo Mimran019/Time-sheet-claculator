@@ -5,10 +5,12 @@ import {
   calculateWeek,
   DayInput,
   formatMinutes12,
-  formatMinutes24,
   formatMinutesHHMM,
+  normalizeTimeInput,
   OvertimeMode,
+  parseTimeInput,
   RoundingMode,
+  setTimeMeridiem,
 } from '@/lib/calc/engine';
 import { trackCalculatorEvent } from '@/lib/analytics';
 
@@ -50,6 +52,8 @@ function makeRows(
     lunchOut: '',
     lunchIn: '',
     isPaidBreak: false,
+    isHoliday: false,
+    amPmConfirmed: false,
   }));
 }
 
@@ -68,6 +72,7 @@ function getInitialRows(preset: TimesheetPreset): { w1: DayInput[]; w2: DayInput
         clockIn: idx < 5 ? '9:00 AM' : '',
         clockOut: idx < 5 ? '5:30 PM' : '',
         breakMinutes: idx < 5 ? 30 : 0,
+        isHoliday: false,
       })),
       w2: [],
     };
@@ -89,6 +94,7 @@ function getInitialRows(preset: TimesheetPreset): { w1: DayInput[]; w2: DayInput
         lunchOut: '12:00 PM',
         lunchIn: '12:30 PM',
         isPaidBreak: false,
+        isHoliday: false,
       })),
       w2: [],
     };
@@ -96,10 +102,17 @@ function getInitialRows(preset: TimesheetPreset): { w1: DayInput[]; w2: DayInput
   return { w1: makeRows(WEEKDAYS, '9:00 AM', '5:30 PM', 30, 'w1'), w2: [] };
 }
 
+function detectMeridiem(val: string): 'AM' | 'PM' | null {
+  const parsed = parseTimeInput(val);
+  if (!parsed.value) return null;
+  return parsed.value.minutes >= 12 * 60 ? 'PM' : 'AM';
+}
+
 export function TimesheetCalculator({
   preset = 'default',
   calculatorId = 'timesheet-main',
 }: TimesheetCalculatorProps) {
+  const is24Hour = preset === 'military';
   const storageKey = `tsc_v1_${preset}`;
   const initial = useMemo(() => getInitialRows(preset), [preset]);
 
@@ -110,6 +123,7 @@ export function TimesheetCalculator({
   const [overtimeMode, setOvertimeMode] = useState<OvertimeMode>('federal');
   const [customThreshold, setCustomThreshold] = useState<number>(40);
   const [customMultiplier, setCustomMultiplier] = useState<number>(1.5);
+  const [holidayMultiplier, setHolidayMultiplier] = useState<string>('1.5');
   const [hourlyRate, setHourlyRate] = useState<string>(preset === 'overtime' ? '20' : '');
   const [currency, setCurrency] = useState<string>('$');
   const [useLunchOutIn, setUseLunchOutIn] = useState<boolean>(false);
@@ -120,7 +134,6 @@ export function TimesheetCalculator({
   const [undoSnapshot, setUndoSnapshot] = useState<{ w1: DayInput[]; w2: DayInput[] } | null>(null);
   const usedTrackedRef = useRef(false);
 
-  // Load from URL hash or localStorage on mount
   useEffect(() => {
     try {
       if (typeof window !== 'undefined' && window.location.hash.startsWith('#t=')) {
@@ -142,7 +155,6 @@ export function TimesheetCalculator({
     }
   }, [storageKey]);
 
-  // Save to localStorage
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -160,6 +172,8 @@ export function TimesheetCalculator({
       ? 'Rate must be 0 or greater'
       : null;
 
+  const numericHolidayMult = Number(holidayMultiplier) >= 0 ? Number(holidayMultiplier) : 1.5;
+
   const week1Result = useMemo(
     () =>
       calculateWeek(rowsW1, {
@@ -168,8 +182,10 @@ export function TimesheetCalculator({
         hourlyRate: rateError ? 0 : numericRate,
         customThresholdHours: customThreshold,
         customMultiplier,
+        holidayMultiplier: numericHolidayMult,
+        is24HourMode: is24Hour,
       }),
-    [rowsW1, rounding, overtimeMode, numericRate, rateError, customThreshold, customMultiplier]
+    [rowsW1, rounding, overtimeMode, numericRate, rateError, customThreshold, customMultiplier, numericHolidayMult, is24Hour]
   );
 
   const week2Result = useMemo(
@@ -181,9 +197,11 @@ export function TimesheetCalculator({
             hourlyRate: rateError ? 0 : numericRate,
             customThresholdHours: customThreshold,
             customMultiplier,
+            holidayMultiplier: numericHolidayMult,
+            is24HourMode: is24Hour,
           })
         : null,
-    [preset, rowsW2, rounding, overtimeMode, numericRate, rateError, customThreshold, customMultiplier]
+    [preset, rowsW2, rounding, overtimeMode, numericRate, rateError, customThreshold, customMultiplier, numericHolidayMult, is24Hour]
   );
 
   const markUsed = () => {
@@ -214,6 +232,7 @@ export function TimesheetCalculator({
           clockIn: '',
           clockOut: '',
           breakMinutes: preset === 'lunch30' ? 30 : 0,
+          isHoliday: false,
         },
       ];
     });
@@ -226,8 +245,8 @@ export function TimesheetCalculator({
       if (hasSat) return prev;
       return [
         ...prev,
-        { id: `sat-${Date.now()}`, label: 'Saturday', clockIn: '', clockOut: '', breakMinutes: 0 },
-        { id: `sun-${Date.now()}`, label: 'Sunday', clockIn: '', clockOut: '', breakMinutes: 0 },
+        { id: `sat-${Date.now()}`, label: 'Saturday', clockIn: '', clockOut: '', breakMinutes: 0, isHoliday: false },
+        { id: `sun-${Date.now()}`, label: 'Sunday', clockIn: '', clockOut: '', breakMinutes: 0, isHoliday: false },
       ];
     });
   };
@@ -263,11 +282,11 @@ export function TimesheetCalculator({
   const handleClear = () => {
     setUndoSnapshot({ w1: rowsW1, w2: rowsW2 });
     setRowsW1((prev) =>
-      prev.map((r) => ({ ...r, clockIn: '', clockOut: '', breakMinutes: 0, lunchOut: '', lunchIn: '', clockIn2: '', clockOut2: '' }))
+      prev.map((r) => ({ ...r, clockIn: '', clockOut: '', breakMinutes: 0, lunchOut: '', lunchIn: '', clockIn2: '', clockOut2: '', isHoliday: false, amPmConfirmed: false }))
     );
     if (preset === 'biweekly') {
       setRowsW2((prev) =>
-        prev.map((r) => ({ ...r, clockIn: '', clockOut: '', breakMinutes: 0, lunchOut: '', lunchIn: '' }))
+        prev.map((r) => ({ ...r, clockIn: '', clockOut: '', breakMinutes: 0, lunchOut: '', lunchIn: '', isHoliday: false, amPmConfirmed: false }))
       );
     }
     setStatusMsg('Cleared. Click Undo to restore.');
@@ -291,8 +310,8 @@ export function TimesheetCalculator({
 
   const handleCopyResults = async () => {
     const lines = activeResult.days
-      .filter((d) => !d.isEmpty)
-      .map((d) => `${d.label}: ${d.hhmm} (${d.decimal} hrs)`);
+      .filter((d) => !d.isEmpty && !d.needsAmPmConfirm)
+      .map((d) => `${d.label}${d.isHoliday ? ' (Holiday)' : ''}: ${d.hhmm} (${d.decimal} hrs)`);
     lines.push(`Total: ${activeResult.totalHHMM} (${activeResult.totalDecimal} hrs)`);
     if (numericRate > 0) {
       lines.push(`Estimated Gross Pay: ${currency}${activeResult.grossPay.toFixed(2)}`);
@@ -307,7 +326,7 @@ export function TimesheetCalculator({
   };
 
   const handleDownloadCsv = () => {
-    const headers = ['Day', 'Clock In', 'Clock Out', 'Break (min)', 'Paid (HH:MM)', 'Decimal Hours'];
+    const headers = ['Day', 'Clock In', 'Clock Out', 'Break (min)', 'Holiday', 'Paid (HH:MM)', 'Decimal Hours'];
     const csvRows = [headers.join(',')];
     activeRows.forEach((r, idx) => {
       const res = activeResult.days[idx];
@@ -317,12 +336,13 @@ export function TimesheetCalculator({
           `"${r.clockIn}"`,
           `"${r.clockOut}"`,
           res?.breakMinutes ?? 0,
+          r.isHoliday ? 'Yes' : 'No',
           res?.hhmm ?? '0:00',
           res?.decimal ?? '0.00',
         ].join(',')
       );
     });
-    csvRows.push(`"Total","","","",${activeResult.totalHHMM},${activeResult.totalDecimal}`);
+    csvRows.push(`"Total","","","","",${activeResult.totalHHMM},${activeResult.totalDecimal}`);
     const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -335,21 +355,22 @@ export function TimesheetCalculator({
   };
 
   const handleShareLink = async () => {
-    // Privacy: encode times only in URL fragment, never employee names
     const payload = {
-      w1: rowsW1.map(({ id, label, clockIn, clockOut, breakMinutes }) => ({
+      w1: rowsW1.map(({ id, label, clockIn, clockOut, breakMinutes, isHoliday }) => ({
         id,
         label,
         clockIn,
         clockOut,
         breakMinutes,
+        isHoliday,
       })),
-      w2: rowsW2.map(({ id, label, clockIn, clockOut, breakMinutes }) => ({
+      w2: rowsW2.map(({ id, label, clockIn, clockOut, breakMinutes, isHoliday }) => ({
         id,
         label,
         clockIn,
         clockOut,
         breakMinutes,
+        isHoliday,
       })),
     };
     const encoded = btoa(encodeURIComponent(JSON.stringify(payload)));
@@ -368,33 +389,42 @@ export function TimesheetCalculator({
     window.print();
   };
 
-  // Biweekly combined metrics
   const biweeklyTotalMin = week1Result.totalPaidMinutes + (week2Result?.totalPaidMinutes ?? 0);
   const biweeklyTotalOTMin =
     week1Result.overtime15Minutes +
     week1Result.overtime20Minutes +
     (week2Result?.overtime15Minutes ?? 0) +
     (week2Result?.overtime20Minutes ?? 0);
+  const biweeklyHolidayMin = week1Result.holidayMinutes + (week2Result?.holidayMinutes ?? 0);
   const biweeklyGrossPay = week1Result.grossPay + (week2Result?.grossPay ?? 0);
 
-  // 30-min lunch side-by-side comparison
   const totalGrossWithoutBreak = activeResult.days.reduce((a, d) => a + d.grossMinutes, 0);
   const totalBreakRemoved = activeResult.days.reduce((a, d) => a + d.breakMinutes, 0);
 
-  // 40-hour progress bar
   const progressPct = Math.min(100, Math.round((activeResult.totalPaidMinutes / (40 * 60)) * 100));
   const remainingTo40Min = Math.max(0, 40 * 60 - activeResult.totalPaidMinutes);
+
+  // Consistent high-contrast button styles for BOTH light & dark modes
+  const btnSecondary =
+    'px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#EEF3F8] dark:bg-[#0F172A] text-[#0B2A4A] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#475569] hover:bg-[#E2E8F0] dark:hover:bg-[#334155] active:bg-[#CBD5E1] dark:active:bg-[#475569] transition-colors tap-target cursor-pointer';
+  const btnPrimary =
+    'px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#0E7C86] text-white border border-[#0E7C86] hover:bg-[#0B656D] active:bg-[#09535A] transition-colors tap-target cursor-pointer';
+  const btnSoftTeal =
+    'px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#E6F4F5] dark:bg-[#13333A] text-[#0B2A4A] dark:text-[#2DD4BF] border border-[#0E7C86]/30 dark:border-[#2DD4BF]/30 hover:bg-[#d2ecee] dark:hover:bg-[#1b4650] transition-colors tap-target cursor-pointer';
+  const btnDanger =
+    'px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#FEF2F2] dark:bg-[#450A0A] text-[#B91C1C] dark:text-[#FCA5A5] border border-[#FECACA] dark:border-[#7F1D1D] hover:bg-[#FEE2E2] dark:hover:bg-[#7F1D1D] transition-colors tap-target cursor-pointer';
+
+  const activeHolidayMin = preset === 'biweekly' ? biweeklyHolidayMin : activeResult.holidayMinutes;
 
   return (
     <section
       aria-label="Interactive Time Sheet Calculator"
-      className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-4 sm:p-6 print-card"
+      className="bg-white dark:bg-[#1E293B] rounded-2xl border border-[#CBD5E1] dark:border-[#334155] shadow-md p-4 sm:p-6 print-card"
     >
-      {/* Top Preset Controls */}
       {preset === 'timecard' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4 pb-4 border-b border-[#E2E8F0]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4 pb-4 border-b border-[#E2E8F0] dark:border-[#334155]">
           <div>
-            <label htmlFor="tc-emp-name" className="block text-xs font-semibold text-[#334155] mb-1">
+            <label htmlFor="tc-emp-name" className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
               Employee Name (for print only)
             </label>
             <input
@@ -407,7 +437,7 @@ export function TimesheetCalculator({
             />
           </div>
           <div>
-            <label htmlFor="tc-week-of" className="block text-xs font-semibold text-[#334155] mb-1">
+            <label htmlFor="tc-week-of" className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
               Week Of
             </label>
             <input
@@ -423,14 +453,16 @@ export function TimesheetCalculator({
 
       {preset === 'biweekly' && (
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4 no-print">
-          <div className="inline-flex rounded-lg bg-[#EEF3F8] p-1" role="tablist" aria-label="Pay period weeks">
+          <div className="inline-flex rounded-lg bg-[#EEF3F8] dark:bg-[#0F172A] p-1 border border-[#CBD5E1] dark:border-[#334155]" role="tablist" aria-label="Pay period weeks">
             <button
               type="button"
               role="tab"
               aria-selected={activeWeekTab === 1}
               onClick={() => setActiveWeekTab(1)}
-              className={`px-4 py-2 rounded-md text-sm font-semibold tap-target transition-colors ${
-                activeWeekTab === 1 ? 'bg-[#0B2A4A] text-white' : 'text-[#334155] hover:text-[#0B2A4A]'
+              className={`px-4 py-2 rounded-md text-sm font-semibold tap-target transition-colors cursor-pointer ${
+                activeWeekTab === 1
+                  ? 'bg-[#0B2A4A] text-white'
+                  : 'text-[#334155] dark:text-slate-200 hover:text-[#0B2A4A] dark:hover:text-white'
               }`}
             >
               Week 1 ({week1Result.totalHHMM})
@@ -440,26 +472,24 @@ export function TimesheetCalculator({
               role="tab"
               aria-selected={activeWeekTab === 2}
               onClick={() => setActiveWeekTab(2)}
-              className={`px-4 py-2 rounded-md text-sm font-semibold tap-target transition-colors ${
-                activeWeekTab === 2 ? 'bg-[#0B2A4A] text-white' : 'text-[#334155] hover:text-[#0B2A4A]'
+              className={`px-4 py-2 rounded-md text-sm font-semibold tap-target transition-colors cursor-pointer ${
+                activeWeekTab === 2
+                  ? 'bg-[#0B2A4A] text-white'
+                  : 'text-[#334155] dark:text-slate-200 hover:text-[#0B2A4A] dark:hover:text-white'
               }`}
             >
               Week 2 ({week2Result?.totalHHMM ?? '0:00'})
             </button>
           </div>
-          <button
-            type="button"
-            onClick={copyWeek1ToWeek2}
-            className="px-3 py-2 rounded-lg text-sm font-medium bg-[#E6F4F5] text-[#0E7C86] hover:bg-[#d5ecee] tap-target"
-          >
+          <button type="button" onClick={copyWeek1ToWeek2} className={btnSoftTeal}>
             Copy Week 1 to Week 2
           </button>
         </div>
       )}
 
       {preset === 'lunch' && (
-        <div className="flex flex-wrap items-center gap-2 mb-4 pb-3 border-b border-[#E2E8F0] no-print">
-          <span className="text-xs font-semibold text-[#334155] mr-1">Quick Lunch:</span>
+        <div className="flex flex-wrap items-center gap-2 mb-4 pb-3 border-b border-[#E2E8F0] dark:border-[#334155] no-print">
+          <span className="text-xs font-semibold text-[#334155] dark:text-slate-200 mr-1">Quick Lunch:</span>
           {[30, 45, 60].map((min) => (
             <button
               key={min}
@@ -469,7 +499,7 @@ export function TimesheetCalculator({
                 setUseLunchOutIn(false);
                 setActiveRows((prev) => prev.map((r) => ({ ...r, breakMinutes: min, lunchOut: '', lunchIn: '' })));
               }}
-              className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#E6F4F5] text-[#0E7C86] hover:bg-[#0E7C86] hover:text-white transition-colors"
+              className={btnSoftTeal}
             >
               {min} min
             </button>
@@ -477,18 +507,18 @@ export function TimesheetCalculator({
           <button
             type="button"
             onClick={() => setUseLunchOutIn((v) => !v)}
-            className="ml-auto px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#CBD5E1] text-[#0B2A4A] hover:bg-[#EEF3F8]"
+            className={`ml-auto ${btnSecondary}`}
           >
             {useLunchOutIn ? 'Use Break Minutes' : 'Use Lunch Out / In'}
           </button>
         </div>
       )}
 
-      {/* Main Options Bar: Overtime Rule, Rounding, Rate */}
+      {/* Main Options Bar: Overtime Rule, Rounding, Rate, Holiday Multiplier */}
       {preset !== 'compact' && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 no-print">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4 no-print">
           <div>
-            <label htmlFor={`${calculatorId}-ot`} className="block text-xs font-semibold text-[#334155] mb-1">
+            <label htmlFor={`${calculatorId}-ot`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
               Overtime Rule
             </label>
             <select
@@ -508,7 +538,7 @@ export function TimesheetCalculator({
           </div>
 
           <div>
-            <label htmlFor={`${calculatorId}-round`} className="block text-xs font-semibold text-[#334155] mb-1">
+            <label htmlFor={`${calculatorId}-round`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
               Time Rounding
             </label>
             <select
@@ -529,7 +559,7 @@ export function TimesheetCalculator({
           </div>
 
           <div>
-            <label htmlFor={`${calculatorId}-rate`} className="block text-xs font-semibold text-[#334155] mb-1">
+            <label htmlFor={`${calculatorId}-rate`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
               Hourly Rate (Optional)
             </label>
             <div className="flex">
@@ -563,13 +593,32 @@ export function TimesheetCalculator({
             </div>
             {rateError && <p className="text-xs text-[#B91C1C] mt-1">{rateError}</p>}
           </div>
+
+          <div>
+            <label htmlFor={`${calculatorId}-holmult`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
+              Holiday Multiplier (x)
+            </label>
+            <input
+              id={`${calculatorId}-holmult`}
+              type="number"
+              min="1"
+              max="5"
+              step="0.1"
+              value={holidayMultiplier}
+              onChange={(e) => {
+                markUsed();
+                setHolidayMultiplier(e.target.value);
+              }}
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
+            />
+          </div>
         </div>
       )}
 
       {overtimeMode === 'custom' && preset !== 'compact' && (
-        <div className="grid grid-cols-2 gap-3 mb-4 p-3 rounded-lg bg-[#F6F9FC] border border-[#E2E8F0] no-print">
+        <div className="grid grid-cols-2 gap-3 mb-4 p-3 rounded-lg bg-[#F6F9FC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] no-print">
           <div>
-            <label htmlFor={`${calculatorId}-cth`} className="block text-xs font-semibold text-[#334155] mb-1">
+            <label htmlFor={`${calculatorId}-cth`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
               Weekly OT Threshold (hrs)
             </label>
             <input
@@ -583,7 +632,7 @@ export function TimesheetCalculator({
             />
           </div>
           <div>
-            <label htmlFor={`${calculatorId}-cmul`} className="block text-xs font-semibold text-[#334155] mb-1">
+            <label htmlFor={`${calculatorId}-cmul`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
               Overtime Multiplier
             </label>
             <input
@@ -604,48 +653,83 @@ export function TimesheetCalculator({
       <div className="space-y-2.5">
         {activeRows.map((row, idx) => {
           const dayRes = activeResult.days[idx];
+          const inMer = detectMeridiem(row.clockIn);
+          const outMer = detectMeridiem(row.clockOut);
+
           return (
             <div
               key={row.id}
               className={`rounded-xl border p-3 transition-colors ${
                 dayRes?.error
-                  ? 'border-[#B91C1C] bg-[#FEF2F2]/60'
-                  : 'border-[#E2E8F0] bg-[#F8FAFC]'
+                  ? 'border-[#B91C1C] bg-[#FEF2F2]/60 dark:bg-[#450A0A]/40'
+                  : dayRes?.needsAmPmConfirm
+                    ? 'border-[#F2A007] bg-[#FEF5E3]/70 dark:bg-[#422006]/40'
+                    : 'border-[#E2E8F0] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#162033]'
               }`}
             >
-              <div className="grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end">
-                <div className="col-span-2 sm:col-span-2 flex items-center justify-between sm:block">
-                  <span className="text-sm font-bold text-[#0B2A4A]">{row.label}</span>
-                  <div className="sm:hidden text-right">
-                    <span className="text-sm font-bold text-[#0E7C86]">
-                      {dayRes?.hhmm ?? '0:00'}
-                    </span>{' '}
-                    <span className="text-xs text-[#475569]">({dayRes?.decimal ?? '0.00'})</span>
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                {/* Day label + Holiday toggle */}
+                <div className="sm:col-span-2 flex sm:flex-col items-center sm:items-start justify-between gap-1">
+                  <span className="text-sm font-bold text-[#0B2A4A] dark:text-white">{row.label}</span>
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex items-center gap-1 text-[11px] font-medium text-[#475569] dark:text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(row.isHoliday)}
+                        onChange={(e) => updateRow(idx, { isHoliday: e.target.checked })}
+                        className="rounded border-[#CBD5E1] text-[#0E7C86]"
+                      />
+                      Holiday
+                    </label>
+                    <span className="sm:hidden text-xs font-bold text-[#0E7C86] dark:text-[#2DD4BF]">
+                      {dayRes?.needsAmPmConfirm ? 'Confirm' : dayRes?.hhmm ?? '0:00'}
+                    </span>
                   </div>
                 </div>
 
-                <div className="col-span-1 sm:col-span-3">
-                  <label htmlFor={`${row.id}-in`} className="block text-xs font-medium text-[#475569] mb-1">
+                {/* Clock In + AM/PM picker */}
+                <div className="sm:col-span-3">
+                  <label htmlFor={`${row.id}-in`} className="block text-xs font-medium text-[#475569] dark:text-slate-300 mb-1">
                     Clock In
                   </label>
                   <div className="flex gap-1">
                     <input
                       id={`${row.id}-in`}
                       type="text"
-                      inputMode={preset === 'military' ? 'numeric' : 'text'}
-                      placeholder={preset === 'military' ? '0700' : '9:00 AM'}
+                      inputMode={is24Hour ? 'numeric' : 'text'}
+                      placeholder={is24Hour ? '0700' : '9:00 AM'}
                       value={row.clockIn}
-                      onChange={(e) => updateRow(idx, { clockIn: e.target.value })}
-                      className="w-full h-11 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
+                      onChange={(e) => updateRow(idx, { clockIn: e.target.value, amPmConfirmed: false })}
+                      onBlur={(e) => {
+                        const norm = normalizeTimeInput(e.target.value, is24Hour);
+                        if (norm !== e.target.value) updateRow(idx, { clockIn: norm });
+                      }}
+                      className="w-full min-w-0 h-11 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
                     />
+                    {!is24Hour && (
+                      <button
+                        type="button"
+                        aria-label={`Toggle Clock In AM/PM for ${row.label}`}
+                        onClick={() => {
+                          const nextMer = inMer === 'PM' ? 'AM' : 'PM';
+                          updateRow(idx, {
+                            clockIn: setTimeMeridiem(row.clockIn || '9:00', nextMer),
+                            amPmConfirmed: true,
+                          });
+                        }}
+                        className="px-2 h-11 rounded-lg text-xs font-bold border border-[#CBD5E1] dark:border-[#475569] bg-[#EEF3F8] dark:bg-[#0F172A] text-[#0B2A4A] dark:text-[#2DD4BF] hover:bg-[#E2E8F0] dark:hover:bg-[#334155] shrink-0 cursor-pointer"
+                      >
+                        {inMer || 'AM'}
+                      </button>
+                    )}
                     {preset === 'timeclock' && (
                       <button
                         type="button"
                         onClick={() => {
                           const now = new Date();
-                          updateRow(idx, { clockIn: formatMinutes12(now.getHours() * 60 + now.getMinutes()) });
+                          updateRow(idx, { clockIn: formatMinutes12(now.getHours() * 60 + now.getMinutes()), amPmConfirmed: true });
                         }}
-                        className="px-2 h-11 rounded-lg text-xs font-semibold bg-[#E6F4F5] text-[#0E7C86] hover:bg-[#0E7C86] hover:text-white shrink-0"
+                        className="px-2 h-11 rounded-lg text-xs font-semibold bg-[#E6F4F5] dark:bg-[#13333A] text-[#0E7C86] dark:text-[#2DD4BF] hover:bg-[#0E7C86] hover:text-white shrink-0 cursor-pointer"
                       >
                         Now
                       </button>
@@ -653,28 +737,49 @@ export function TimesheetCalculator({
                   </div>
                 </div>
 
-                <div className="col-span-1 sm:col-span-3">
-                  <label htmlFor={`${row.id}-out`} className="block text-xs font-medium text-[#475569] mb-1">
+                {/* Clock Out + AM/PM picker */}
+                <div className="sm:col-span-3">
+                  <label htmlFor={`${row.id}-out`} className="block text-xs font-medium text-[#475569] dark:text-slate-300 mb-1">
                     Clock Out
                   </label>
                   <div className="flex gap-1">
                     <input
                       id={`${row.id}-out`}
                       type="text"
-                      inputMode={preset === 'military' ? 'numeric' : 'text'}
-                      placeholder={preset === 'military' ? '1530' : '5:30 PM'}
+                      inputMode={is24Hour ? 'numeric' : 'text'}
+                      placeholder={is24Hour ? '1530' : '5:30 PM'}
                       value={row.clockOut}
-                      onChange={(e) => updateRow(idx, { clockOut: e.target.value })}
-                      className="w-full h-11 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
+                      onChange={(e) => updateRow(idx, { clockOut: e.target.value, amPmConfirmed: false })}
+                      onBlur={(e) => {
+                        const norm = normalizeTimeInput(e.target.value, is24Hour);
+                        if (norm !== e.target.value) updateRow(idx, { clockOut: norm });
+                      }}
+                      className="w-full min-w-0 h-11 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
                     />
+                    {!is24Hour && (
+                      <button
+                        type="button"
+                        aria-label={`Toggle Clock Out AM/PM for ${row.label}`}
+                        onClick={() => {
+                          const nextMer = outMer === 'PM' ? 'AM' : 'PM';
+                          updateRow(idx, {
+                            clockOut: setTimeMeridiem(row.clockOut || '5:00', nextMer),
+                            amPmConfirmed: true,
+                          });
+                        }}
+                        className="px-2 h-11 rounded-lg text-xs font-bold border border-[#CBD5E1] dark:border-[#475569] bg-[#EEF3F8] dark:bg-[#0F172A] text-[#0B2A4A] dark:text-[#2DD4BF] hover:bg-[#E2E8F0] dark:hover:bg-[#334155] shrink-0 cursor-pointer"
+                      >
+                        {outMer || 'PM'}
+                      </button>
+                    )}
                     {preset === 'timeclock' && (
                       <button
                         type="button"
                         onClick={() => {
                           const now = new Date();
-                          updateRow(idx, { clockOut: formatMinutes12(now.getHours() * 60 + now.getMinutes()) });
+                          updateRow(idx, { clockOut: formatMinutes12(now.getHours() * 60 + now.getMinutes()), amPmConfirmed: true });
                         }}
-                        className="px-2 h-11 rounded-lg text-xs font-semibold bg-[#E6F4F5] text-[#0E7C86] hover:bg-[#0E7C86] hover:text-white shrink-0"
+                        className="px-2 h-11 rounded-lg text-xs font-semibold bg-[#E6F4F5] dark:bg-[#13333A] text-[#0E7C86] dark:text-[#2DD4BF] hover:bg-[#0E7C86] hover:text-white shrink-0 cursor-pointer"
                       >
                         Now
                       </button>
@@ -682,9 +787,10 @@ export function TimesheetCalculator({
                   </div>
                 </div>
 
+                {/* Break */}
                 {!useLunchOutIn ? (
-                  <div className="col-span-2 sm:col-span-2">
-                    <label htmlFor={`${row.id}-brk`} className="block text-xs font-medium text-[#475569] mb-1">
+                  <div className="sm:col-span-2">
+                    <label htmlFor={`${row.id}-brk`} className="block text-xs font-medium text-[#475569] dark:text-slate-300 mb-1">
                       Break (min)
                     </label>
                     <input
@@ -699,9 +805,9 @@ export function TimesheetCalculator({
                     />
                   </div>
                 ) : (
-                  <div className="col-span-2 sm:col-span-2 grid grid-cols-2 gap-1">
+                  <div className="sm:col-span-2 grid grid-cols-2 gap-1">
                     <div>
-                      <label htmlFor={`${row.id}-lo`} className="block text-[11px] font-medium text-[#475569] mb-1">
+                      <label htmlFor={`${row.id}-lo`} className="block text-[11px] font-medium text-[#475569] dark:text-slate-300 mb-1">
                         Lunch Out
                       </label>
                       <input
@@ -714,7 +820,7 @@ export function TimesheetCalculator({
                       />
                     </div>
                     <div>
-                      <label htmlFor={`${row.id}-li`} className="block text-[11px] font-medium text-[#475569] mb-1">
+                      <label htmlFor={`${row.id}-li`} className="block text-[11px] font-medium text-[#475569] dark:text-slate-300 mb-1">
                         Lunch In
                       </label>
                       <input
@@ -729,23 +835,33 @@ export function TimesheetCalculator({
                   </div>
                 )}
 
+                {/* Row total */}
                 <div className="hidden sm:flex sm:col-span-2 flex-col items-end justify-center pb-1">
                   <div className="flex items-center gap-1.5">
+                    {dayRes?.isHoliday && (
+                      <span className="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-[#E6F4F5] text-[#0E7C86]">
+                        Hol
+                      </span>
+                    )}
                     {dayRes?.isOvernight && (
                       <span className="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-[#FEF5E3] text-[#92400E] border border-[#F2A007]">
                         Next day
                       </span>
                     )}
-                    <span className="text-base font-bold text-[#0B2A4A]">{dayRes?.hhmm ?? '0:00'}</span>
+                    <span className="text-base font-bold text-[#0B2A4A] dark:text-white">
+                      {dayRes?.needsAmPmConfirm ? '—' : dayRes?.hhmm ?? '0:00'}
+                    </span>
                   </div>
-                  <span className="text-xs text-[#475569]">{dayRes?.decimal ?? '0.00'} hrs</span>
+                  <span className="text-xs text-[#475569] dark:text-slate-300">
+                    {dayRes?.needsAmPmConfirm ? 'Confirm AM/PM' : `${dayRes?.decimal ?? '0.00'} hrs`}
+                  </span>
                 </div>
               </div>
 
               {showSecondShift && (
-                <div className="mt-2.5 pt-2.5 border-t border-[#E2E8F0] grid grid-cols-2 sm:grid-cols-6 gap-2">
+                <div className="mt-2.5 pt-2.5 border-t border-[#E2E8F0] dark:border-[#334155] grid grid-cols-2 sm:grid-cols-6 gap-2">
                   <div>
-                    <label htmlFor={`${row.id}-in2`} className="block text-xs text-[#475569] mb-1">
+                    <label htmlFor={`${row.id}-in2`} className="block text-xs text-[#475569] dark:text-slate-300 mb-1">
                       Shift 2 In
                     </label>
                     <input
@@ -758,7 +874,7 @@ export function TimesheetCalculator({
                     />
                   </div>
                   <div>
-                    <label htmlFor={`${row.id}-out2`} className="block text-xs text-[#475569] mb-1">
+                    <label htmlFor={`${row.id}-out2`} className="block text-xs text-[#475569] dark:text-slate-300 mb-1">
                       Shift 2 Out
                     </label>
                     <input
@@ -774,21 +890,50 @@ export function TimesheetCalculator({
               )}
 
               {dayRes?.error && (
-                <p role="alert" className="mt-1.5 text-xs font-semibold text-[#B91C1C]">
+                <p role="alert" className="mt-1.5 text-xs font-semibold text-[#B91C1C] dark:text-[#FCA5A5]">
                   {dayRes.error}
                 </p>
               )}
 
-              {!dayRes?.error && dayRes?.pmSuggestion && (
-                <p className="mt-1.5 text-xs text-[#92400E] bg-[#FEF5E3] px-2.5 py-1 rounded">
+              {!dayRes?.error && dayRes?.needsAmPmConfirm && (
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#78350F] dark:text-amber-200 bg-[#FEF5E3] dark:bg-[#422006] px-3 py-2 rounded-lg border border-[#F2A007]">
+                  <span>
+                    Unrealistic shift ({dayRes.hhmm}) without AM/PM — excluded from totals until confirmed:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => updateRow(idx, { amPmConfirmed: true })}
+                    className="px-2.5 py-1 rounded bg-[#0B2A4A] text-white font-semibold cursor-pointer"
+                  >
+                    Confirm Overnight
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateRow(idx, {
+                        clockOut: setTimeMeridiem(row.clockOut, 'PM'),
+                        amPmConfirmed: true,
+                      })
+                    }
+                    className="px-2.5 py-1 rounded bg-[#0E7C86] text-white font-semibold cursor-pointer"
+                  >
+                    Switch Out to PM
+                  </button>
+                </div>
+              )}
+
+              {!dayRes?.error && !dayRes?.needsAmPmConfirm && dayRes?.pmSuggestion && (
+                <p className="mt-1.5 text-xs text-[#92400E] dark:text-amber-200 bg-[#FEF5E3] dark:bg-[#422006] px-2.5 py-1 rounded">
                   {dayRes.pmSuggestion}{' '}
                   <button
                     type="button"
-                    onClick={() => {
-                      const outVal = row.clockOut.trim();
-                      if (outVal) updateRow(idx, { clockOut: `${outVal} PM` });
-                    }}
-                    className="underline font-semibold ml-1"
+                    onClick={() =>
+                      updateRow(idx, {
+                        clockOut: setTimeMeridiem(row.clockOut, 'PM'),
+                        amPmConfirmed: true,
+                      })
+                    }
+                    className="underline font-semibold ml-1 cursor-pointer"
                   >
                     Switch to PM
                   </button>
@@ -801,55 +946,31 @@ export function TimesheetCalculator({
 
       {/* Row Action Buttons */}
       <div className="flex flex-wrap items-center gap-2 mt-3 no-print">
-        <button
-          type="button"
-          onClick={addDayRow}
-          className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#EEF3F8] text-[#0B2A4A] hover:bg-[#E2E8F0] tap-target"
-        >
+        <button type="button" onClick={addDayRow} className={btnSecondary}>
           + Add Day
         </button>
         {preset === 'default' && !rowsW1.some((r) => r.label === 'Saturday') && (
-          <button
-            type="button"
-            onClick={addWeekend}
-            className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#EEF3F8] text-[#0B2A4A] hover:bg-[#E2E8F0] tap-target"
-          >
+          <button type="button" onClick={addWeekend} className={btnSecondary}>
             + Add Weekend
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => setShowSecondShift((v) => !v)}
-          className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#EEF3F8] text-[#0B2A4A] hover:bg-[#E2E8F0] tap-target"
-        >
+        <button type="button" onClick={() => setShowSecondShift((v) => !v)} className={btnSecondary}>
           {showSecondShift ? 'Hide 2nd Shift' : '+ 2nd Shift'}
         </button>
-        <button
-          type="button"
-          onClick={copyMondayToAll}
-          className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#EEF3F8] text-[#0B2A4A] hover:bg-[#E2E8F0] tap-target"
-        >
+        <button type="button" onClick={copyMondayToAll} className={btnSecondary}>
           Copy 1st Day to All
         </button>
-        <button
-          type="button"
-          onClick={loadExample}
-          className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#E6F4F5] text-[#0E7C86] hover:bg-[#d2ecee] tap-target"
-        >
+        <button type="button" onClick={loadExample} className={btnSoftTeal}>
           Load Example
         </button>
-        <button
-          type="button"
-          onClick={handleClear}
-          className="px-3 py-2 rounded-lg text-xs font-semibold text-[#B91C1C] bg-[#FEF2F2] hover:bg-[#fee2e2] tap-target"
-        >
+        <button type="button" onClick={handleClear} className={btnDanger}>
           Clear
         </button>
         {undoSnapshot && (
           <button
             type="button"
             onClick={handleUndo}
-            className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#FEF5E3] text-[#92400E] tap-target"
+            className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#FEF5E3] dark:bg-[#422006] text-[#92400E] dark:text-[#FBBF24] border border-[#F2A007] tap-target cursor-pointer"
           >
             Undo
           </button>
@@ -859,7 +980,9 @@ export function TimesheetCalculator({
       {/* Live Totals Summary */}
       <div
         aria-live="polite"
-        className="mt-5 rounded-xl bg-[#0B2A4A] text-white p-4 sm:p-5 grid grid-cols-2 sm:grid-cols-4 gap-4"
+        className={`mt-5 rounded-xl bg-[#0B2A4A] text-white p-4 sm:p-5 grid grid-cols-2 ${
+          activeHolidayMin > 0 ? 'sm:grid-cols-5' : 'sm:grid-cols-4'
+        } gap-4`}
       >
         <div>
           <p className="text-xs uppercase tracking-wider text-slate-300">
@@ -903,6 +1026,18 @@ export function TimesheetCalculator({
           </p>
         </div>
 
+        {activeHolidayMin > 0 && (
+          <div>
+            <p className="text-xs uppercase tracking-wider text-slate-300">
+              Holiday ({numericHolidayMult}x)
+            </p>
+            <p className="text-xl font-bold text-[#2DD4BF] mt-0.5">
+              {formatMinutesHHMM(activeHolidayMin)}
+            </p>
+            <p className="text-xs text-slate-300">{(activeHolidayMin / 60).toFixed(2)} hrs</p>
+          </div>
+        )}
+
         <div>
           <p className="text-xs uppercase tracking-wider text-slate-300">Est. Gross Pay</p>
           <p className="text-xl font-bold text-white mt-0.5">
@@ -914,27 +1049,26 @@ export function TimesheetCalculator({
         </div>
       </div>
 
-      {/* Preset-Specific Strips */}
       {preset === 'lunch30' && (
-        <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-[#F6F9FC] border border-[#E2E8F0] rounded-xl p-3">
+        <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-[#F6F9FC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] rounded-xl p-3">
           <div>
-            <span className="text-[#475569]">Without lunch deduction:</span>{' '}
-            <strong className="text-[#0B2A4A]">{formatMinutesHHMM(totalGrossWithoutBreak)}</strong>
+            <span className="text-[#475569] dark:text-slate-300">Without lunch deduction:</span>{' '}
+            <strong className="text-[#0B2A4A] dark:text-white">{formatMinutesHHMM(totalGrossWithoutBreak)}</strong>
           </div>
           <div>
-            <span className="text-[#475569]">With lunch deduction:</span>{' '}
-            <strong className="text-[#0E7C86]">{activeResult.totalHHMM}</strong>
+            <span className="text-[#475569] dark:text-slate-300">With lunch deduction:</span>{' '}
+            <strong className="text-[#0E7C86] dark:text-[#2DD4BF]">{activeResult.totalHHMM}</strong>
           </div>
           <div>
-            <span className="text-[#475569]">Weekly lunch deducted:</span>{' '}
-            <strong className="text-[#0B2A4A]">{(totalBreakRemoved / 60).toFixed(2)} hrs</strong>
+            <span className="text-[#475569] dark:text-slate-300">Weekly lunch deducted:</span>{' '}
+            <strong className="text-[#0B2A4A] dark:text-white">{(totalBreakRemoved / 60).toFixed(2)} hrs</strong>
           </div>
         </div>
       )}
 
       {(preset === 'weekly' || preset === 'hoursWorked') && (
-        <div className="mt-3 bg-[#F6F9FC] border border-[#E2E8F0] rounded-xl p-3">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#334155] mb-1.5">
+        <div className="mt-3 bg-[#F6F9FC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] rounded-xl p-3">
+          <div className="flex items-center justify-between text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1.5">
             <span>Progress toward 40-hour workweek</span>
             <span>
               {remainingTo40Min > 0
@@ -942,7 +1076,7 @@ export function TimesheetCalculator({
                 : '40h reached'}
             </span>
           </div>
-          <div className="w-full h-2.5 bg-[#E2E8F0] rounded-full overflow-hidden">
+          <div className="w-full h-2.5 bg-[#E2E8F0] dark:bg-[#334155] rounded-full overflow-hidden">
             <div
               className="h-full bg-[#0E7C86] transition-all"
               style={{ width: `${progressPct}%` }}
@@ -952,49 +1086,33 @@ export function TimesheetCalculator({
       )}
 
       {/* Export / Print / Share Toolbar */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E2E8F0] no-print">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E2E8F0] dark:border-[#334155] no-print">
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleCopyResults}
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#0E7C86] text-white hover:bg-[#0B656D] tap-target"
-          >
+          <button type="button" onClick={handleCopyResults} className={btnPrimary}>
             Copy Results
           </button>
-          <button
-            type="button"
-            onClick={handleDownloadCsv}
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-[#CBD5E1] text-[#0B2A4A] hover:bg-[#EEF3F8] tap-target"
-          >
+          <button type="button" onClick={handleDownloadCsv} className={btnSecondary}>
             Download CSV
           </button>
-          <button
-            type="button"
-            onClick={handlePrint}
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-[#CBD5E1] text-[#0B2A4A] hover:bg-[#EEF3F8] tap-target"
-          >
+          <button type="button" onClick={handlePrint} className={btnSecondary}>
             Print / PDF
           </button>
-          <button
-            type="button"
-            onClick={handleShareLink}
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold border border-[#CBD5E1] text-[#0B2A4A] hover:bg-[#EEF3F8] tap-target"
-          >
+          <button type="button" onClick={handleShareLink} className={btnSecondary}>
             Share Link
           </button>
         </div>
-        <p className="text-[11px] text-[#475569]">
+        <p className="text-[11px] text-[#475569] dark:text-slate-300">
           Saved locally in your browser. Nothing is uploaded.
         </p>
       </div>
 
       {statusMsg && (
-        <p role="status" className="mt-2 text-xs font-medium text-[#0E7C86] no-print">
+        <p role="status" className="mt-2 text-xs font-medium text-[#0E7C86] dark:text-[#2DD4BF] no-print">
           {statusMsg}
         </p>
       )}
 
-      {/* Print-only signature lines for Time Card & Timesheet sign-off */}
+      {/* Print-only signature lines */}
       <div className="print-only mt-8 pt-6 border-t border-slate-400">
         <div className="grid grid-cols-2 gap-8 text-sm">
           <div>

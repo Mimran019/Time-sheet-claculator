@@ -35,7 +35,6 @@ const CALCULATOR_PAGES = [
 const TRUST_PAGES = [
   { href: '/about/', name: 'About Us' },
   { href: '/contact/', name: 'Contact' },
-  { href: '/write-for-us/', name: 'Write for Us' },
   { href: '/privacy-policy/', name: 'Privacy Policy' },
   { href: '/terms/', name: 'Terms of Use' },
   { href: '/disclaimer/', name: 'Disclaimer' },
@@ -73,7 +72,7 @@ export default function HtmlSitemapPage() {
             </ol>
           </nav>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B2A4A]">HTML Sitemap</h1>
-          <p className="text-[#334155] mt-1">All 49 indexable pages on TimeSheet Calculator.</p>
+          <p className="text-[#334155] mt-1">All 48 indexable pages on TimeSheet Calculator.</p>
         </div>
 
         <section>
@@ -102,7 +101,7 @@ export default function HtmlSitemapPage() {
         </section>
 
         <section>
-          <h2 className="text-xl font-bold text-[#0B2A4A] mb-3">Company &amp; Trust (7)</h2>
+          <h2 className="text-xl font-bold text-[#0B2A4A] mb-3">Company &amp; Trust (6)</h2>
           <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
             {TRUST_PAGES.map((p) => (
               <li key={p.href}>

@@ -119,8 +119,12 @@ export function SiteHeader() {
             aria-label="Primary navigation"
             className="hidden lg:flex items-center gap-1.5"
           >
-            {/* Calculators Dropdown */}
-            <div className="relative">
+            {/* Calculators Dropdown (opens on hover on desktop + click/keyboard) */}
+            <div
+              className="relative"
+              onMouseEnter={() => setOpenDropdown('calculators')}
+              onMouseLeave={() => setOpenDropdown(null)}
+            >
               <button
                 type="button"
                 aria-expanded={openDropdown === 'calculators'}
@@ -128,7 +132,7 @@ export function SiteHeader() {
                 onClick={() =>
                   setOpenDropdown((v) => (v === 'calculators' ? null : 'calculators'))
                 }
-                className={`inline-flex items-center gap-1.5 px-3.5 h-11 rounded-lg text-[15px] font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3.5 h-11 rounded-lg text-[15px] font-semibold transition-colors cursor-pointer ${
                   openDropdown === 'calculators'
                     ? 'bg-[#E6F4F5] dark:bg-[#13333A] text-[#0E7C86] dark:text-[#2DD4BF]'
                     : 'text-[#0B2A4A] dark:text-slate-100 hover:bg-[#EEF3F8] dark:hover:bg-[#1E293B]'
@@ -154,11 +158,12 @@ export function SiteHeader() {
               </button>
 
               {openDropdown === 'calculators' && (
-                <div
-                  role="menu"
-                  aria-label="All calculators menu"
-                  className="absolute left-0 top-full mt-2 w-[660px] rounded-2xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] shadow-xl p-5 grid grid-cols-2 gap-5"
-                >
+                <div className="absolute left-0 top-full pt-2">
+                  <div
+                    role="menu"
+                    aria-label="All calculators menu"
+                    className="w-[660px] rounded-2xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] shadow-xl p-5 grid grid-cols-2 gap-5"
+                  >
                   {CALC_GROUPS.map((group) => (
                     <div key={group}>
                       <p className="text-xs font-bold uppercase tracking-wider text-[#0E7C86] dark:text-[#2DD4BF] mb-2 px-2">
@@ -192,6 +197,7 @@ export function SiteHeader() {
                       View all calculators &rarr;
                     </Link>
                   </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -212,14 +218,18 @@ export function SiteHeader() {
               Overtime
             </Link>
 
-            {/* More Tools Dropdown */}
-            <div className="relative">
+            {/* More Tools Dropdown (opens on hover on desktop + click/keyboard) */}
+            <div
+              className="relative"
+              onMouseEnter={() => setOpenDropdown('more')}
+              onMouseLeave={() => setOpenDropdown(null)}
+            >
               <button
                 type="button"
                 aria-expanded={openDropdown === 'more'}
                 aria-haspopup="menu"
                 onClick={() => setOpenDropdown((v) => (v === 'more' ? null : 'more'))}
-                className={`inline-flex items-center gap-1.5 px-3.5 h-11 rounded-lg text-[15px] font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3.5 h-11 rounded-lg text-[15px] font-semibold transition-colors cursor-pointer ${
                   openDropdown === 'more'
                     ? 'bg-[#E6F4F5] dark:bg-[#13333A] text-[#0E7C86] dark:text-[#2DD4BF]'
                     : 'text-[#0B2A4A] dark:text-slate-100 hover:bg-[#EEF3F8] dark:hover:bg-[#1E293B]'
@@ -245,11 +255,12 @@ export function SiteHeader() {
               </button>
 
               {openDropdown === 'more' && (
-                <div
-                  role="menu"
-                  aria-label="More tools menu"
-                  className="absolute right-0 top-full mt-2 w-72 rounded-2xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] shadow-xl p-3"
-                >
+                <div className="absolute right-0 top-full pt-2">
+                  <div
+                    role="menu"
+                    aria-label="More tools menu"
+                    className="w-72 rounded-2xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] shadow-xl p-3"
+                  >
                   <ul className="space-y-0.5">
                     {MORE_TOOLS_ITEMS.map((item) => (
                       <li key={item.href}>
@@ -272,6 +283,7 @@ export function SiteHeader() {
                     >
                       All Calculators Hub &rarr;
                     </Link>
+                  </div>
                   </div>
                 </div>
               )}

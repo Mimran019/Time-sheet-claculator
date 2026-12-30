@@ -24,6 +24,14 @@ export async function generateMetadata({
       description: post.metaDescription,
       type: 'article',
       url: `https://timesheetcalculator.site/blog/${post.slug}/`,
+      images: [
+        {
+          url: `https://timesheetcalculator.site/images/blog/${post.slug}.svg`,
+          width: 1200,
+          height: 630,
+          alt: `${post.title} illustration`,
+        },
+      ],
     },
   };
 }

@@ -7,6 +7,9 @@ import {
   calculatePto,
   convertDecimalToHoursMinutes,
   convertHoursMinutesToDecimal,
+  formatMinutes12,
+  formatMinutes24,
+  parseTimeInput,
 } from '@/lib/calc/engine';
 import { TimesheetCalculator } from './TimesheetCalculator';
 
@@ -763,5 +766,123 @@ export function TwoWeeksHoursCalculator() {
         <p className="text-xs text-slate-300">336 calendar hours in 14 days</p>
       </div>
     </section>
+  );
+}
+
+/* 9. Military Time Two-Way Converter + Complete 24-Hour Chart + Timesheet */
+const HOUR_WORDS = [
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+  'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen',
+  'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three',
+];
+
+function sayMilitaryTime(minutesOfDay: number): string {
+  const h = Math.floor(minutesOfDay / 60) % 24;
+  const m = minutesOfDay % 60;
+  const hWord = h < 10 && h > 0 ? `zero ${HOUR_WORDS[h]}` : HOUR_WORDS[h];
+  if (m === 0) return `${hWord} hundred hours`;
+  const mWord = m < 10 ? `zero ${m}` : String(m);
+  return `${hWord} ${mWord} hours`;
+}
+
+const FULL_24_HOURS = Array.from({ length: 24 }, (_, h) => {
+  const mins = h * 60;
+  return {
+    mil: formatMinutes24(mins),
+    std: formatMinutes12(mins),
+    spoken: sayMilitaryTime(mins),
+  };
+});
+
+export function MilitaryTimeSuite() {
+  const [stdInput, setStdInput] = useState('5:30 PM');
+  const [milInput, setMilInput] = useState('1730');
+
+  const stdParsed = useMemo(() => parseTimeInput(stdInput), [stdInput]);
+  const milParsed = useMemo(() => parseTimeInput(milInput), [milInput]);
+
+  return (
+    <div className="space-y-5">
+      <section aria-label="Military Time Two-Way Converter" className="bg-white dark:bg-[#1E293B] rounded-2xl border border-[#CBD5E1] dark:border-[#334155] shadow-sm p-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="p-4 rounded-xl bg-[#F6F9FC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155]">
+            <label htmlFor="mil-std" className="block text-xs font-bold uppercase tracking-wider text-[#0E7C86] mb-1.5">
+              12-Hour Standard &rarr; Military (24-Hour)
+            </label>
+            <input
+              id="mil-std"
+              type="text"
+              value={stdInput}
+              onChange={(e) => setStdInput(e.target.value)}
+              placeholder="e.g. 5:30 PM"
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white mb-2.5"
+            />
+            <div className="rounded-lg bg-[#0B2A4A] text-white p-3">
+              {stdParsed.value ? (
+                <>
+                  <p className="text-xl font-extrabold text-[#F2A007]">{stdParsed.value.formatted24}</p>
+                  <p className="text-xs text-slate-300 capitalize">{sayMilitaryTime(stdParsed.value.minutes)}</p>
+                </>
+              ) : (
+                <p className="text-xs text-amber-300">Enter a valid time (e.g. 5:30 PM)</p>
+              )}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-xl bg-[#F6F9FC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155]">
+            <label htmlFor="mil-24" className="block text-xs font-bold uppercase tracking-wider text-[#0E7C86] mb-1.5">
+              Military (24-Hour) &rarr; 12-Hour Standard
+            </label>
+            <input
+              id="mil-24"
+              type="text"
+              inputMode="numeric"
+              value={milInput}
+              onChange={(e) => setMilInput(e.target.value)}
+              placeholder="e.g. 1730"
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white mb-2.5"
+            />
+            <div className="rounded-lg bg-[#0E7C86] text-white p-3">
+              {milParsed.value ? (
+                <>
+                  <p className="text-xl font-extrabold">{milParsed.value.formatted12}</p>
+                  <p className="text-xs text-teal-100 capitalize">{sayMilitaryTime(milParsed.value.minutes)}</p>
+                </>
+              ) : (
+                <p className="text-xs text-amber-200">Enter 4-digit military time (0000–2359)</p>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <TimesheetCalculator preset="military" calculatorId="military" />
+
+      <section className="bg-white dark:bg-[#1E293B] rounded-2xl border border-[#CBD5E1] dark:border-[#334155] p-5">
+        <h2 className="text-lg font-bold text-[#0B2A4A] dark:text-white mb-3">
+          Complete 24-Hour Military Time Chart (0000 to 2300)
+        </h2>
+        <div className="overflow-x-auto rounded-xl border border-[#CBD5E1] dark:border-[#334155]">
+          <table className="w-full text-left text-sm border-collapse">
+            <thead className="bg-[#EEF3F8] dark:bg-[#0F172A] text-[#0B2A4A] dark:text-white">
+              <tr>
+                <th className="px-3 py-2 font-semibold border-b border-[#CBD5E1]">Military Time</th>
+                <th className="px-3 py-2 font-semibold border-b border-[#CBD5E1]">Standard Time</th>
+                <th className="px-3 py-2 font-semibold border-b border-[#CBD5E1]">How to Say It</th>
+              </tr>
+            </thead>
+            <tbody>
+              {FULL_24_HOURS.map((row) => (
+                <tr key={row.mil} className="border-b border-[#E2E8F0] last:border-b-0">
+                  <td className="px-3 py-2 font-mono font-bold text-[#0B2A4A] dark:text-[#2DD4BF]">{row.mil}</td>
+                  <td className="px-3 py-2 text-[#1E293B] dark:text-slate-200">{row.std}</td>
+                  <td className="px-3 py-2 text-[#475569] dark:text-slate-300 capitalize">{row.spoken}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   );
 }
