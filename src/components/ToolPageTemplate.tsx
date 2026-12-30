@@ -124,11 +124,14 @@ export function ToolPageTemplate({ data, calculator, extraBottomSection }: ToolP
               <p className="text-base sm:text-lg text-[#334155] mt-2 max-w-3xl">{data.subtitle}</p>
             </div>
             {/* Compact Hero Illustration visible in first screen on mobile/tablet */}
-            <div className="lg:hidden shrink-0">
-              <SectionIllustration
-                kind="payroll"
-                alt={`${data.h1} hero illustration`}
-                className="!my-0 max-w-[160px]"
+            <div className="lg:hidden shrink-0 w-36 sm:w-44 overflow-hidden rounded-xl border border-[#CBD5E1] dark:border-[#334155] shadow-sm">
+              <img
+                src="/images/time-sheet-calculator-hero-final.webp"
+                alt="Employee clocking in with a weekly time sheet, smiling clock and calendar illustration"
+                width={1200}
+                height={900}
+                fetchPriority="high"
+                className="w-full h-auto block object-cover"
               />
             </div>
           </div>
@@ -140,12 +143,15 @@ export function ToolPageTemplate({ data, calculator, extraBottomSection }: ToolP
 
             {/* Desktop Sidebar (1024+) inside Hero/Top */}
             <aside className="hidden lg:block lg:col-span-4 space-y-5 no-print">
-              {/* Hero Illustration beside calculator on desktop */}
-              <div className="rounded-2xl bg-white/80 dark:bg-[#1E293B]/80 backdrop-blur border border-[#CBD5E1] dark:border-[#334155] p-4 flex items-center justify-center card-elevated">
-                <SectionIllustration
-                  kind="payroll"
-                  alt={`${data.h1} visual overview`}
-                  className="!my-0"
+              {/* Hero Illustration beside calculator on desktop (edge-to-edge, zero padding) */}
+              <div className="overflow-hidden rounded-2xl border border-[#CBD5E1] dark:border-[#334155] shadow-md hero-float-card">
+                <img
+                  src="/images/time-sheet-calculator-hero-final.webp"
+                  alt="Employee clocking in with a weekly time sheet, smiling clock and calendar illustration"
+                  width={1200}
+                  height={900}
+                  fetchPriority="high"
+                  className="w-full h-auto block object-cover hero-float-img"
                 />
               </div>
 

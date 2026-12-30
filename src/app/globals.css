@@ -168,6 +168,40 @@ html.dark .bg-pattern-graph {
   box-shadow: 0 10px 24px rgba(14, 124, 134, 0.10), 0 2px 6px rgba(11, 42, 74, 0.06);
 }
 
+/* Gentle hero illustration float + desktop hover scale, respecting prefers-reduced-motion */
+@keyframes heroFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.hero-float-card {
+  animation: heroFloat 6s ease-in-out infinite;
+  transition: transform 280ms ease, box-shadow 280ms ease;
+}
+
+.hero-float-img {
+  transition: transform 320ms ease;
+}
+
+@media (hover: hover) and (min-width: 1024px) {
+  .hero-float-card:hover .hero-float-img {
+    transform: scale(1.03);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-float-card,
+  .hero-float-img {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
 /* AdSense-ready fixed-size slot (reserved space prevents CLS) */
 .ad-slot-reserved {
   min-height: 90px;
