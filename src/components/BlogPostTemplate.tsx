@@ -57,18 +57,18 @@ export function BlogPostTemplate({ post }: { post: BlogPostData }) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
 
-      <div className="max-w-4xl mx-auto px-4 py-6 sm:py-8">
-        <nav aria-label="Breadcrumb" className="text-xs sm:text-sm text-[#475569] mb-3">
-          <ol className="flex flex-wrap items-center gap-1.5">
-            <li><Link href="/" className="hover:text-[#0E7C86] hover:underline">Home</Link></li>
-            <li aria-hidden="true">/</li>
-            <li><Link href="/blog/" className="hover:text-[#0E7C86] hover:underline">Blog</Link></li>
-            <li aria-hidden="true">/</li>
-            <li aria-current="page" className="font-semibold text-[#0B2A4A]">{post.title}</li>
-          </ol>
-        </nav>
+      <div className="bg-pattern-graph border-b border-[#E2E8F0] dark:border-[#1E293B]">
+        <div className="max-w-4xl mx-auto px-4 py-6 sm:py-8 space-y-4">
+          <nav aria-label="Breadcrumb" className="text-xs sm:text-sm text-[#475569]">
+            <ol className="flex flex-wrap items-center gap-1.5">
+              <li><Link href="/" className="hover:text-[#0E7C86] hover:underline">Home</Link></li>
+              <li aria-hidden="true">/</li>
+              <li><Link href="/blog/" className="hover:text-[#0E7C86] hover:underline">Blog</Link></li>
+              <li aria-hidden="true">/</li>
+              <li aria-current="page" className="font-semibold text-[#0B2A4A]">{post.title}</li>
+            </ol>
+          </nav>
 
-        <article className="space-y-6">
           <header className="space-y-2">
             <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#E6F4F5] text-[#0E7C86]">
               {post.category}
@@ -81,6 +81,11 @@ export function BlogPostTemplate({ post }: { post: BlogPostData }) {
 
           {/* Compact interactive tool in hero */}
           <TimesheetCalculator preset="compact" calculatorId={`blog-${post.slug}`} />
+        </div>
+      </div>
+
+      <div className="max-w-4xl mx-auto px-4 py-6 sm:py-8">
+        <article className="space-y-6">
 
           {/* Direct Answer + CTA in first third */}
           <section className="rounded-2xl bg-[#E6F4F5] border border-[#0E7C86]/25 p-5">

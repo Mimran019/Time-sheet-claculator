@@ -27,6 +27,7 @@ const TOOL_LINKS = [
 const TRUST_LINKS = [
   { href: '/calculators/', label: 'All Calculators' },
   { href: '/blog/', label: 'Blog & Guides' },
+  { href: '/write-for-us/', label: 'Write for Us' },
   { href: '/about/', label: 'About' },
   { href: '/contact/', label: 'Contact' },
   { href: '/privacy-policy/', label: 'Privacy Policy' },
@@ -38,7 +39,7 @@ const TRUST_LINKS = [
 
 export function SiteFooter() {
   return (
-    <footer className="bg-[#0B2A4A] text-slate-200 mt-14 border-t border-[#163B63] no-print">
+    <footer className="bg-pattern-graph-footer text-slate-200 mt-14 border-t border-[#163B63] no-print">
       <div className="max-w-6xl mx-auto px-4 py-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="md:col-span-1">

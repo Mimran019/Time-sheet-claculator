@@ -48,6 +48,7 @@ const URLS = [
   '/blog/pto-accrual-explained/',
   '/about/',
   '/contact/',
+  '/write-for-us/',
   '/privacy-policy/',
   '/terms/',
   '/disclaimer/',
@@ -55,8 +56,8 @@ const URLS = [
   '/sitemap/',
 ];
 
-if (URLS.length !== 48) {
-  throw new Error(`Expected 48 URLs, got ${URLS.length}`);
+if (URLS.length !== 49) {
+  throw new Error(`Expected 49 URLs, got ${URLS.length}`);
 }
 
 const xml = `<?xml version="1.0" encoding="UTF-8"?>

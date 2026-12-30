@@ -4,6 +4,12 @@ All notable batches and changes for **TimeSheet Calculator** (`timesheetcalculat
 
 ## [Unreleased]
 
+### Layout, Pattern Graph Backgrounds & Write for Us Expansion
+- Added graph-paper pattern backgrounds (`.bg-pattern-graph` and `.bg-pattern-graph-footer`) to all hero sections and the footer, plus lite box shadows and hover lift animations (`.card-elevated`).
+- Updated `SectionIllustration` SVGs to transparent backgrounds so they blend cleanly across light and dark themes.
+- Expanded `ToolPageTemplate.tsx` to include Overview, Benefits, Step-by-Step Guide, Formula & Simple Formula, Worked Examples, Accuracy, Details, Relationships, Applications, More Calculators, FAQs, Security, and Get in Touch CTAs.
+- Added `/write-for-us/` (`imran6566019@gmail.com`) and linked it in `SiteFooter.tsx`, `/sitemap/`, and `sitemap.xml` (49 indexable URLs).
+
 ### Batch 7 — Trust Pages, Sitemaps & Final Static Build QA
 - Added 6 trust pages: `/about/`, `/contact/`, `/privacy-policy/`, `/terms/`, `/disclaimer/`, `/editorial-policy/`.
 - Added HTML sitemap (`/sitemap/`), `public/sitemap.xml` (48 canonical URLs), `public/llms.txt`, and custom `404` (`src/app/not-found.tsx`).

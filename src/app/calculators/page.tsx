@@ -70,22 +70,26 @@ export default function CalculatorsHubPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
+      <section className="bg-pattern-graph border-b border-[#E2E8F0] dark:border-[#1E293B]">
+        <div className="max-w-6xl mx-auto px-4 py-8">
+          <nav aria-label="Breadcrumb" className="text-xs sm:text-sm text-[#475569] mb-3">
+            <ol className="flex items-center gap-1.5">
+              <li><Link href="/" className="hover:text-[#0E7C86] hover:underline">Home</Link></li>
+              <li aria-hidden="true">/</li>
+              <li aria-current="page" className="font-semibold text-[#0B2A4A]">Calculators</li>
+            </ol>
+          </nav>
+
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B2A4A]">
+            All Time Sheet, Overtime &amp; Payroll Calculators
+          </h1>
+          <p className="text-[#334155] mt-1">
+            Choose a specialized calculator below — every tool runs free in your browser with instant HH:MM and decimal totals.
+          </p>
+        </div>
+      </section>
+
       <div className="max-w-6xl mx-auto px-4 py-8">
-        <nav aria-label="Breadcrumb" className="text-xs sm:text-sm text-[#475569] mb-3">
-          <ol className="flex items-center gap-1.5">
-            <li><Link href="/" className="hover:text-[#0E7C86] hover:underline">Home</Link></li>
-            <li aria-hidden="true">/</li>
-            <li aria-current="page" className="font-semibold text-[#0B2A4A]">Calculators</li>
-          </ol>
-        </nav>
-
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B2A4A]">
-          All Time Sheet, Overtime &amp; Payroll Calculators
-        </h1>
-        <p className="text-[#334155] mt-1 mb-8">
-          Choose a specialized calculator below — every tool runs free in your browser with instant HH:MM and decimal totals.
-        </p>
-
         <div className="space-y-10">
           {GROUPS.map((group) => (
             <section key={group.title}>

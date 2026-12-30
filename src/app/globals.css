@@ -104,6 +104,48 @@ html.dark main textarea {
   min-width: 44px;
 }
 
+/* Modern graph-paper pattern background for Hero sections & Footer */
+.bg-pattern-graph {
+  background-color: #F4F9FA;
+  background-image:
+    linear-gradient(to right, rgba(14, 124, 134, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(14, 124, 134, 0.08) 1px, transparent 1px),
+    radial-gradient(circle at 85% 15%, rgba(242, 160, 7, 0.14), transparent 45%),
+    radial-gradient(circle at 12% 85%, rgba(14, 124, 134, 0.12), transparent 45%);
+  background-size: 28px 28px, 28px 28px, 100% 100%, 100% 100%;
+}
+
+html.dark .bg-pattern-graph {
+  background-color: #0B1424;
+  background-image:
+    linear-gradient(to right, rgba(45, 212, 191, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(45, 212, 191, 0.07) 1px, transparent 1px),
+    radial-gradient(circle at 85% 15%, rgba(242, 160, 7, 0.10), transparent 45%),
+    radial-gradient(circle at 12% 85%, rgba(14, 124, 134, 0.16), transparent 45%);
+  background-size: 28px 28px, 28px 28px, 100% 100%, 100% 100%;
+}
+
+.bg-pattern-graph-footer {
+  background-color: #09223B;
+  background-image:
+    linear-gradient(to right, rgba(45, 212, 191, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(45, 212, 191, 0.07) 1px, transparent 1px),
+    radial-gradient(circle at 90% 10%, rgba(242, 160, 7, 0.12), transparent 40%),
+    radial-gradient(circle at 10% 90%, rgba(14, 124, 134, 0.18), transparent 45%);
+  background-size: 32px 32px, 32px 32px, 100% 100%, 100% 100%;
+}
+
+/* Lite box shadows and smooth hover lift */
+.card-elevated {
+  box-shadow: 0 2px 10px rgba(11, 42, 74, 0.05), 0 1px 3px rgba(11, 42, 74, 0.04);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.card-elevated:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(14, 124, 134, 0.10), 0 2px 6px rgba(11, 42, 74, 0.06);
+}
+
 /* AdSense-ready fixed-size slot (reserved space prevents CLS) */
 .ad-slot-reserved {
   min-height: 90px;

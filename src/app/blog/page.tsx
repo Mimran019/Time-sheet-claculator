@@ -45,26 +45,31 @@ export default function BlogHubPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
-      <div className="max-w-6xl mx-auto px-4 py-8 space-y-10">
-        <div>
-          <nav aria-label="Breadcrumb" className="text-xs sm:text-sm text-[#475569] mb-3">
-            <ol className="flex items-center gap-1.5">
-              <li><Link href="/" className="hover:text-[#0E7C86] hover:underline">Home</Link></li>
-              <li aria-hidden="true">/</li>
-              <li aria-current="page" className="font-semibold text-[#0B2A4A]">Blog</li>
-            </ol>
-          </nav>
+      <section className="bg-pattern-graph border-b border-[#E2E8F0] dark:border-[#1E293B]">
+        <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
+          <div>
+            <nav aria-label="Breadcrumb" className="text-xs sm:text-sm text-[#475569] mb-3">
+              <ol className="flex items-center gap-1.5">
+                <li><Link href="/" className="hover:text-[#0E7C86] hover:underline">Home</Link></li>
+                <li aria-hidden="true">/</li>
+                <li aria-current="page" className="font-semibold text-[#0B2A4A]">Blog</li>
+              </ol>
+            </nav>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B2A4A]">
-            Time Sheet, Overtime &amp; Payroll Guides
-          </h1>
-          <p className="text-[#334155] mt-1">
-            Step-by-step formulas, Excel &amp; Google Sheets templates, and US overtime and break explanations.
-          </p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B2A4A]">
+              Time Sheet, Overtime &amp; Payroll Guides
+            </h1>
+            <p className="text-[#334155] mt-1">
+              Step-by-step formulas, Excel &amp; Google Sheets templates, and US overtime and break explanations.
+            </p>
+          </div>
+
+          {/* Compact Calculator in Hero */}
+          <TimesheetCalculator preset="compact" calculatorId="blog-hub" />
         </div>
+      </section>
 
-        {/* Compact Calculator in Hero */}
-        <TimesheetCalculator preset="compact" calculatorId="blog-hub" />
+      <div className="max-w-6xl mx-auto px-4 py-8 space-y-10">
 
         {/* Posts grouped by category */}
         {CATEGORIES.map((cat) => {

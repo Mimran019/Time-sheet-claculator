@@ -16,15 +16,14 @@ export function SectionIllustration({ kind, alt, className = '' }: IllustrationP
         height="180"
         role="img"
         aria-label={alt}
-        className="w-full max-w-[400px] h-auto rounded-xl border border-[#E2E8F0] bg-white p-2"
+        className="w-full max-w-[400px] h-auto"
       >
-        <rect width="400" height="180" rx="12" fill="#F6F9FC" />
-        {/* Decorative subtle grid dots */}
-        <circle cx="28" cy="28" r="3" fill="#CBD5E1" />
-        <circle cx="44" cy="28" r="3" fill="#CBD5E1" />
-        <circle cx="28" cy="44" r="3" fill="#CBD5E1" />
-        <circle cx="372" cy="152" r="3" fill="#CBD5E1" />
-        <circle cx="356" cy="152" r="3" fill="#CBD5E1" />
+        {/* Transparent background with subtle decorative dots */}
+        <circle cx="28" cy="28" r="3" fill="#0E7C86" fillOpacity="0.25" />
+        <circle cx="44" cy="28" r="3" fill="#0E7C86" fillOpacity="0.25" />
+        <circle cx="28" cy="44" r="3" fill="#F2A007" fillOpacity="0.35" />
+        <circle cx="372" cy="152" r="3" fill="#0E7C86" fillOpacity="0.25" />
+        <circle cx="356" cy="152" r="3" fill="#F2A007" fillOpacity="0.35" />
 
         {kind === 'howto' && (
           <>
