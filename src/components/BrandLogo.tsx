@@ -47,8 +47,8 @@ export function BrandLogo({
         />
       </svg>
       {showWordmark && (
-        <span className="font-bold tracking-tight text-lg leading-none text-[#0B2A4A]">
-          TimeSheet <span className="text-[#0E7C86]">Calculator</span>
+        <span className="font-bold tracking-tight text-lg sm:text-[19px] leading-none text-[#0B2A4A] dark:text-white">
+          TimeSheet <span className="text-[#0E7C86] dark:text-[#2DD4BF]">Calculator</span>
         </span>
       )}
     </span>

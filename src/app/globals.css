@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --brand-navy: #0B2A4A;
@@ -19,6 +20,58 @@
   --error-red: #B91C1C;
   --error-bg: #FEF2F2;
   --success-green: #15803D;
+}
+
+html.dark {
+  --surface-bg: #0F172A;
+  --surface-card: #1E293B;
+  --surface-muted: #162033;
+  --text-primary: #F1F5F9;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --border-color: #334155;
+  --border-soft: #263449;
+  --brand-teal-soft: #13333A;
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: var(--surface-bg);
+  color: var(--text-primary);
+}
+
+html.dark main .bg-white {
+  background-color: #1E293B;
+}
+
+html.dark main .bg-\[\#F8FAFC\],
+html.dark main .bg-\[\#F6F9FC\],
+html.dark main .bg-\[\#EEF3F8\] {
+  background-color: #162033;
+}
+
+html.dark main .border-\[\#CBD5E1\],
+html.dark main .border-\[\#E2E8F0\] {
+  border-color: #334155;
+}
+
+html.dark main .text-\[\#0B2A4A\],
+html.dark main .text-\[\#0F172A\],
+html.dark main .text-\[\#1E293B\] {
+  color: #F1F5F9;
+}
+
+html.dark main .text-\[\#334155\],
+html.dark main .text-\[\#475569\] {
+  color: #CBD5E1;
+}
+
+html.dark main input,
+html.dark main select,
+html.dark main textarea {
+  background-color: #0F172A;
+  color: #F1F5F9;
+  border-color: #475569;
 }
 
 @layer base {
