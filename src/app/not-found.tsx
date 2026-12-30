@@ -12,13 +12,13 @@ export default function NotFoundPage() {
         <Link href="/" className="px-4 py-2.5 rounded-lg text-sm font-semibold bg-[#0B2A4A] text-white hover:bg-[#0E7C86]">
           Time Sheet Calculator
         </Link>
-        <Link href="/overtime-calculator/" className="px-4 py-2.5 rounded-lg text-sm font-semibold border border-[#CBD5E1] bg-white text-[#0B2A4A] hover:bg-[#EEF3F8]">
+        <Link href="/overtime-calculator/" className="px-4 py-2.5 rounded-lg text-sm font-semibold border border-[#CBD5E1] dark:border-[#475569] bg-white dark:bg-[#1E293B] text-[#0B2A4A] dark:text-white hover:bg-[#EEF3F8] dark:hover:bg-[#334155]">
           Overtime Calculator
         </Link>
-        <Link href="/clock-out-calculator/" className="px-4 py-2.5 rounded-lg text-sm font-semibold border border-[#CBD5E1] bg-white text-[#0B2A4A] hover:bg-[#EEF3F8]">
+        <Link href="/clock-out-calculator/" className="px-4 py-2.5 rounded-lg text-sm font-semibold border border-[#CBD5E1] dark:border-[#475569] bg-white dark:bg-[#1E293B] text-[#0B2A4A] dark:text-white hover:bg-[#EEF3F8] dark:hover:bg-[#334155]">
           Clock Out Calculator
         </Link>
-        <Link href="/calculators/" className="px-4 py-2.5 rounded-lg text-sm font-semibold border border-[#CBD5E1] bg-white text-[#0B2A4A] hover:bg-[#EEF3F8]">
+        <Link href="/calculators/" className="px-4 py-2.5 rounded-lg text-sm font-semibold border border-[#CBD5E1] dark:border-[#475569] bg-white dark:bg-[#1E293B] text-[#0B2A4A] dark:text-white hover:bg-[#EEF3F8] dark:hover:bg-[#334155]">
           All 19 Calculators
         </Link>
       </div>

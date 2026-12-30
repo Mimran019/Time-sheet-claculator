@@ -33,7 +33,7 @@ export default function ContactPage() {
       </p>
 
       {submitted ? (
-        <div role="status" className="rounded-xl bg-[#E6F4F5] border border-[#0E7C86]/30 p-5 text-[#0B2A4A]">
+        <div role="status" className="rounded-xl bg-[#E6F4F5] dark:bg-[#13333A] border border-[#0E7C86]/30 dark:border-[#2DD4BF]/30 p-5 text-[#0B2A4A] dark:text-white">
           <p className="font-bold">Thank you for your message.</p>
           <p className="text-sm mt-1">
             We have recorded your inquiry locally in this session. For urgent site feedback, please verify your owner contact email configuration in deployment settings.

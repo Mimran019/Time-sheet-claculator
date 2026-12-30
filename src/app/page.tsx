@@ -74,9 +74,9 @@ export default function HomePage() {
                 <Link
                   key={b.href}
                   href={b.href}
-                  className="block rounded-xl bg-[#E6F4F5] border border-[#0E7C86]/25 p-3.5 hover:bg-[#d8eff0] transition-colors"
+                  className="block rounded-xl bg-[#E6F4F5] dark:bg-[#13333A] border border-[#0E7C86]/25 dark:border-[#2DD4BF]/30 p-3.5 hover:bg-[#d8eff0] dark:hover:bg-[#1B4650] card-elevated"
                 >
-                  <p className="font-semibold text-sm text-[#0B2A4A]">{b.title}</p>
+                  <p className="font-semibold text-sm text-[#0B2A4A] dark:text-white">{b.title}</p>
                 </Link>
               ))}
             </div>

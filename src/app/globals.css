@@ -50,6 +50,14 @@ html.dark main .bg-\[\#EEF3F8\] {
   background-color: #162033;
 }
 
+html.dark main .bg-\[\#E6F4F5\] {
+  background-color: #13333A;
+}
+
+html.dark main .bg-\[\#FEF5E3\] {
+  background-color: #422006;
+}
+
 html.dark main .border-\[\#CBD5E1\],
 html.dark main .border-\[\#E2E8F0\] {
   border-color: #334155;
@@ -64,6 +72,20 @@ html.dark main .text-\[\#1E293B\] {
 html.dark main .text-\[\#334155\],
 html.dark main .text-\[\#475569\] {
   color: #CBD5E1;
+}
+
+html.dark main .text-\[\#0E7C86\] {
+  color: #2DD4BF;
+}
+
+html.dark main .text-\[\#78350F\] {
+  color: #FDE68A;
+}
+
+html.dark main code {
+  background-color: #0F172A;
+  color: #E2E8F0;
+  border-color: #334155;
 }
 
 html.dark main input,

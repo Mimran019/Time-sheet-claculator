@@ -102,9 +102,9 @@ export function BlogPostTemplate({ post }: { post: BlogPostData }) {
         <article className="space-y-6">
 
           {/* Direct Answer + CTA in first third */}
-          <section className="rounded-2xl bg-[#E6F4F5] border border-[#0E7C86]/25 p-5">
-            <h2 className="text-base font-bold text-[#0B2A4A] mb-1.5">Direct Answer</h2>
-            <p className="text-sm sm:text-base text-[#0F172A] leading-relaxed mb-3">{post.directAnswer}</p>
+          <section className="rounded-2xl bg-[#E6F4F5] dark:bg-[#13333A] border border-[#0E7C86]/25 dark:border-[#2DD4BF]/30 p-5">
+            <h2 className="text-base font-bold text-[#0B2A4A] dark:text-white mb-1.5">Direct Answer</h2>
+            <p className="text-sm sm:text-base text-[#0F172A] dark:text-slate-100 leading-relaxed mb-3">{post.directAnswer}</p>
             <Link
               href={post.targetToolHref}
               className="inline-flex items-center px-4 py-2 rounded-lg text-sm font-semibold bg-[#0B2A4A] text-white hover:bg-[#0E7C86] transition-colors"
@@ -114,7 +114,7 @@ export function BlogPostTemplate({ post }: { post: BlogPostData }) {
           </section>
 
           {post.hasLabourLawDisclaimer && (
-            <div className="rounded-xl border border-[#F2A007]/50 bg-[#FEF5E3] px-4 py-3 text-sm text-[#78350F]">
+            <div className="rounded-xl border border-[#F2A007]/50 bg-[#FEF5E3] dark:bg-[#422006] px-4 py-3 text-sm text-[#78350F] dark:text-[#FDE68A]">
               <strong>Notice:</strong> General information, not legal or tax advice. Verify federal, state, and employer rules before making payroll decisions.
             </div>
           )}

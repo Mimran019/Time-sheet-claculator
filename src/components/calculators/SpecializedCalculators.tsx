@@ -45,10 +45,10 @@ export function ClockOutCalculator() {
               setHoursWorkedSoFar('');
               setTargetHours(p.val);
             }}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold ${
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
               targetHours === p.val && !hoursWorkedSoFar
                 ? 'bg-[#0B2A4A] text-white'
-                : 'bg-[#EEF3F8] text-[#0B2A4A]'
+                : 'bg-[#EEF3F8] dark:bg-[#0F172A] text-[#0B2A4A] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#475569] hover:bg-[#E2E8F0] dark:hover:bg-[#334155]'
             }`}
           >
             {p.label}
@@ -191,8 +191,10 @@ export function TimeAndAHalfCalculator() {
               <button
                 type="button"
                 onClick={() => setMultiplier(1.5)}
-                className={`h-11 rounded-lg text-sm font-semibold ${
-                  multiplier === 1.5 ? 'bg-[#0B2A4A] text-white' : 'bg-[#EEF3F8] text-[#0B2A4A]'
+                className={`h-11 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
+                  multiplier === 1.5
+                    ? 'bg-[#0B2A4A] text-white'
+                    : 'bg-[#EEF3F8] dark:bg-[#0F172A] text-[#0B2A4A] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#475569] hover:bg-[#E2E8F0] dark:hover:bg-[#334155]'
                 }`}
               >
                 1.5x (OT)
@@ -200,8 +202,10 @@ export function TimeAndAHalfCalculator() {
               <button
                 type="button"
                 onClick={() => setMultiplier(2)}
-                className={`h-11 rounded-lg text-sm font-semibold ${
-                  multiplier === 2 ? 'bg-[#0B2A4A] text-white' : 'bg-[#EEF3F8] text-[#0B2A4A]'
+                className={`h-11 rounded-lg text-sm font-semibold cursor-pointer transition-colors ${
+                  multiplier === 2
+                    ? 'bg-[#0B2A4A] text-white'
+                    : 'bg-[#EEF3F8] dark:bg-[#0F172A] text-[#0B2A4A] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#475569] hover:bg-[#E2E8F0] dark:hover:bg-[#334155]'
                 }`}
               >
                 2.0x (Double)
@@ -616,14 +620,14 @@ export function PayrollCalculator() {
           onClick={() =>
             setEmployees((p) => [...p, { id: String(Date.now()), name: `Employee ${p.length + 1}`, rate: '20', hours: '40' }])
           }
-          className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#EEF3F8] text-[#0B2A4A]"
+          className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#EEF3F8] dark:bg-[#0F172A] text-[#0B2A4A] dark:text-slate-100 border border-[#CBD5E1] dark:border-[#475569] hover:bg-[#E2E8F0] dark:hover:bg-[#334155] cursor-pointer tap-target"
         >
           + Add Employee
         </button>
         <button
           type="button"
           onClick={exportCsv}
-          className="px-3 py-2 rounded-lg text-xs font-semibold bg-[#0E7C86] text-white"
+          className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#0E7C86] text-white hover:bg-[#0B656D] cursor-pointer tap-target"
         >
           Export Payroll CSV
         </button>
