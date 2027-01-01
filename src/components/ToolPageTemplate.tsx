@@ -169,6 +169,11 @@ export function ToolPageTemplate({ data, calculator, extraBottomSection }: ToolP
                     </Link>
                   </li>
                   <li>
+                    <Link href="/military-time-calculator/" className="text-[#0E7C86] hover:underline font-medium">
+                      Military Time Calculator
+                    </Link>
+                  </li>
+                  <li>
                     <Link href="/clock-out-calculator/" className="text-[#0E7C86] hover:underline font-medium">
                       Clock Out Calculator
                     </Link>
