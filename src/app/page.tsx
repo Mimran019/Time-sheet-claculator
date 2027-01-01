@@ -10,6 +10,9 @@ export const metadata: Metadata = {
   title: data.title,
   description: data.metaDescription,
   alternates: { canonical: '/' },
+  verification: {
+    google: 'tYcha2A5NsCNdctnLeBZObjV5JQUFwHU5SIw6JHYvpo',
+  },
   openGraph: {
     title: data.h1,
     description: data.metaDescription,
