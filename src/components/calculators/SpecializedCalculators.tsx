@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   calculateClockOut,
   calculateDayShift,
@@ -799,36 +799,101 @@ const FULL_24_HOURS = Array.from({ length: 24 }, (_, h) => {
 });
 
 export function MilitaryTimeSuite() {
-  const [stdInput, setStdInput] = useState('5:30 PM');
+  const [stdInput, setStdInput] = useState('5:30');
+  const [stdMeridiem, setStdMeridiem] = useState<'AM' | 'PM'>('PM');
   const [milInput, setMilInput] = useState('1730');
+  const [currentTimestamp, setCurrentTimestamp] = useState<number | null>(null);
 
-  const stdParsed = useMemo(() => parseTimeInput(stdInput), [stdInput]);
+  useEffect(() => {
+    const updateTime = () => setCurrentTimestamp(Date.now());
+    updateTime();
+    const intervalId = window.setInterval(updateTime, 1000);
+    return () => window.clearInterval(intervalId);
+  }, []);
+
+  const stdParsed = useMemo(() => {
+    const trimmed = stdInput.trim();
+    const hasMeridiem = /(?:am|pm|a|p)$/i.test(trimmed);
+    return parseTimeInput(hasMeridiem ? trimmed : `${trimmed} ${stdMeridiem}`);
+  }, [stdInput, stdMeridiem]);
   const milParsed = useMemo(() => parseTimeInput(milInput), [milInput]);
+  const currentTime = currentTimestamp === null ? null : new Date(currentTimestamp);
+  const currentMinutes = currentTime ? currentTime.getHours() * 60 + currentTime.getMinutes() : 0;
+  const currentSeconds = currentTime ? String(currentTime.getSeconds()).padStart(2, '0') : '00';
+  const handlePrintChart = () => {
+    const clearPrintClass = () => {
+      document.body.classList.remove('print-military-chart');
+      window.removeEventListener('afterprint', clearPrintClass);
+    };
+    document.body.classList.add('print-military-chart');
+    window.addEventListener('afterprint', clearPrintClass);
+    window.print();
+  };
 
   return (
     <div className="space-y-5">
       <section aria-label="Military Time Two-Way Converter" className="bg-white dark:bg-[#1E293B] rounded-2xl border border-[#CBD5E1] dark:border-[#334155] shadow-sm p-5">
+        <div className="mb-4 rounded-xl bg-[#EEF3F8] dark:bg-[#0F172A] border border-[#CBD5E1] dark:border-[#334155] p-3">
+          <p className="text-xs font-bold uppercase tracking-wider text-[#475569] dark:text-slate-300">Military time right now</p>
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <p className="text-2xl font-extrabold text-[#0B2A4A] dark:text-[#2DD4BF]" aria-live="off">
+              {currentTime ? `${formatMinutes24(currentMinutes)}:${currentSeconds}` : '--:--:--'}
+            </p>
+            <p className="text-sm font-semibold text-[#334155] dark:text-slate-200">
+              {currentTime ? `${formatMinutes12(currentMinutes).replace(/ (AM|PM)$/, `:${currentSeconds} $1`)}` : '--:--:-- --'}
+            </p>
+          </div>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="p-4 rounded-xl bg-[#F6F9FC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155]">
             <label htmlFor="mil-std" className="block text-xs font-bold uppercase tracking-wider text-[#0E7C86] mb-1.5">
               12-Hour Standard &rarr; Military (24-Hour)
             </label>
-            <input
-              id="mil-std"
-              type="text"
-              value={stdInput}
-              onChange={(e) => setStdInput(e.target.value)}
-              placeholder="e.g. 5:30 PM"
-              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white mb-2.5"
-            />
+            <div className="flex gap-1 mb-2.5">
+              <input
+                id="mil-std"
+                type="text"
+                value={stdInput}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setStdInput(value);
+                  const suffix = value.trim().match(/(?:am|pm|a|p)$/i)?.[0];
+                  if (suffix) setStdMeridiem(suffix.toLowerCase().startsWith('p') ? 'PM' : 'AM');
+                }}
+                placeholder="e.g. 5:30"
+                className="w-full min-w-0 h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white"
+              />
+              <div role="group" aria-label="Select AM or PM" className="flex gap-1 shrink-0">
+                {(['AM', 'PM'] as const).map((meridiem) => (
+                  <button
+                    key={meridiem}
+                    type="button"
+                    aria-label={`Select ${meridiem}`}
+                    aria-pressed={stdMeridiem === meridiem}
+                    onClick={() => {
+                      setStdMeridiem(meridiem);
+                      setStdInput((current) => current.trim().replace(/\s*(?:am|pm|a|p)$/i, ''));
+                    }}
+                    className={`px-2 h-11 rounded-lg text-xs font-bold border shrink-0 cursor-pointer ${
+                      stdMeridiem === meridiem
+                        ? 'bg-[#0E7C86] text-white border-[#0E7C86]'
+                        : 'border-[#CBD5E1] bg-[#EEF3F8] dark:bg-[#0F172A] text-[#0B2A4A] dark:text-[#2DD4BF] hover:bg-[#E2E8F0] dark:hover:bg-[#334155]'
+                    }`}
+                  >
+                    {meridiem}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="rounded-lg bg-[#0B2A4A] text-white p-3">
               {stdParsed.value ? (
                 <>
                   <p className="text-xl font-extrabold text-[#F2A007]">{stdParsed.value.formatted24}</p>
                   <p className="text-xs text-slate-300 capitalize">{sayMilitaryTime(stdParsed.value.minutes)}</p>
+                  <p className="text-xs text-slate-300">{stdParsed.value.minutes} minutes after midnight</p>
                 </>
               ) : (
-                <p className="text-xs text-amber-300">Enter a valid time (e.g. 5:30 PM)</p>
+                <p className="text-xs text-amber-300">Enter a valid time (e.g. 5:30 PM or 530p)</p>
               )}
             </div>
           </div>
@@ -851,6 +916,7 @@ export function MilitaryTimeSuite() {
                 <>
                   <p className="text-xl font-extrabold">{milParsed.value.formatted12}</p>
                   <p className="text-xs text-teal-100 capitalize">{sayMilitaryTime(milParsed.value.minutes)}</p>
+                  <p className="text-xs text-teal-100">{milParsed.value.minutes} minutes after midnight</p>
                 </>
               ) : (
                 <p className="text-xs text-amber-200">Enter 4-digit military time (0000–2359)</p>
@@ -862,7 +928,16 @@ export function MilitaryTimeSuite() {
 
       <TimesheetCalculator preset="military" calculatorId="military" />
 
-      <section className="bg-white dark:bg-[#1E293B] rounded-2xl border border-[#CBD5E1] dark:border-[#334155] p-5">
+      <section className="military-chart-print bg-white dark:bg-[#1E293B] rounded-2xl border border-[#CBD5E1] dark:border-[#334155] p-5">
+        <div className="flex justify-end mb-3 no-print">
+          <button
+            type="button"
+            onClick={handlePrintChart}
+            className="min-h-11 px-4 rounded-lg bg-[#0E7C86] text-white text-sm font-semibold hover:bg-[#0B6972] cursor-pointer"
+          >
+            Print chart
+          </button>
+        </div>
         <h2 className="text-lg font-bold text-[#0B2A4A] dark:text-white mb-3">
           Complete 24-Hour Military Time Chart (0000 to 2300)
         </h2>
