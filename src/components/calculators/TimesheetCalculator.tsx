@@ -652,9 +652,23 @@ export function TimesheetCalculator({
 
       {preset !== 'compact' && (
         isHomepageCalculator ? (
-          <details className="mb-4 rounded-xl border border-[#CBD5E1] dark:border-[#334155]">
-            <summary className="min-h-11 px-4 py-2 flex items-center cursor-pointer font-semibold text-sm text-[#0B2A4A] dark:text-white">
+          <details className="group mb-4 rounded-xl border border-[#CBD5E1] dark:border-[#334155]">
+            <summary className="min-h-11 px-4 py-2 flex items-center justify-between gap-2 cursor-pointer font-semibold text-sm text-[#0B2A4A] dark:text-white">
               Advanced Settings
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className="shrink-0 transition-transform duration-150 group-open:rotate-180"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
             </summary>
             <div className="px-3 pb-3 space-y-3">
               {advancedSettingsControls}
@@ -977,21 +991,17 @@ export function TimesheetCalculator({
         <button type="button" onClick={loadExample} className={btnSoftTeal}>
           Load Example
         </button>
-        {!isHomepageCalculator && (
-          <>
-            <button type="button" onClick={handleClear} className={btnDanger}>
-              Clear
-            </button>
-            {undoSnapshot && (
-              <button
-                type="button"
-                onClick={handleUndo}
-                className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#FEF5E3] dark:bg-[#422006] text-[#92400E] dark:text-[#FBBF24] border border-[#F2A007] tap-target cursor-pointer"
-              >
-                Undo
-              </button>
-            )}
-          </>
+        <button type="button" onClick={handleClear} className={btnDanger}>
+          Clear
+        </button>
+        {undoSnapshot && (
+          <button
+            type="button"
+            onClick={handleUndo}
+            className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#FEF5E3] dark:bg-[#422006] text-[#92400E] dark:text-[#FBBF24] border border-[#F2A007] tap-target cursor-pointer"
+          >
+            Undo
+          </button>
         )}
       </div>
 
@@ -1121,22 +1131,6 @@ export function TimesheetCalculator({
           <button type="button" onClick={handleShareLink} className={btnSecondary}>
             Share Link
           </button>
-          {isHomepageCalculator && (
-            <>
-              <button type="button" onClick={handleClear} className={btnDanger}>
-                Clear
-              </button>
-              {undoSnapshot && (
-                <button
-                  type="button"
-                  onClick={handleUndo}
-                  className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#FEF5E3] dark:bg-[#422006] text-[#92400E] dark:text-[#FBBF24] border border-[#F2A007] tap-target cursor-pointer"
-                >
-                  Undo
-                </button>
-              )}
-            </>
-          )}
         </div>
         <p className="text-[11px] text-[#475569] dark:text-slate-300">
           Saved locally in your browser. Nothing is uploaded.
