@@ -134,6 +134,22 @@ export function TimesheetCalculator({
   const [statusMsg, setStatusMsg] = useState<string>('');
   const [undoSnapshot, setUndoSnapshot] = useState<{ w1: DayInput[]; w2: DayInput[] } | null>(null);
   const usedTrackedRef = useRef(false);
+  const advancedSettingsRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    if (!isHomepageCalculator) return;
+    const details = advancedSettingsRef.current;
+    if (!details) return;
+
+    const desktopQuery = window.matchMedia('(min-width: 768px)');
+    const syncOpenState = () => {
+      details.open = desktopQuery.matches;
+    };
+
+    syncOpenState();
+    desktopQuery.addEventListener('change', syncOpenState);
+    return () => desktopQuery.removeEventListener('change', syncOpenState);
+  }, []);
 
   useEffect(() => {
     try {
@@ -652,7 +668,7 @@ export function TimesheetCalculator({
 
       {preset !== 'compact' && (
         isHomepageCalculator ? (
-          <details className="group mb-4 rounded-xl border border-[#CBD5E1] dark:border-[#334155]">
+          <details ref={advancedSettingsRef} className="group mb-4 rounded-xl border border-[#CBD5E1] dark:border-[#334155]">
             <summary className="min-h-11 px-4 py-2 flex items-center justify-between gap-2 cursor-pointer font-semibold text-sm text-[#0B2A4A] dark:text-white">
               Advanced Settings
               <svg
