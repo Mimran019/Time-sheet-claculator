@@ -35,6 +35,36 @@ interface TimesheetCalculatorProps {
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 const ALL_DAYS = [...WEEKDAYS, 'Saturday', 'Sunday'];
+const WEEK_ORDER = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
+type WeekStartDay = (typeof WEEK_ORDER)[number];
+
+function orderRowsForWeekStart(rows: DayInput[], weekStart: WeekStartDay, includeWeekend: boolean): DayInput[] {
+  const nextRows = [...rows];
+  if (includeWeekend) {
+    for (const day of ['Saturday', 'Sunday']) {
+      if (!nextRows.some((row) => row.label === day)) {
+        nextRows.push({
+          id: `timecard-${day.toLowerCase()}-${Date.now()}`,
+          label: day,
+          clockIn: '',
+          clockOut: '',
+          breakMinutes: 0,
+          lunchOut: '',
+          lunchIn: '',
+          isHoliday: false,
+        });
+      }
+    }
+  }
+
+  const startIndex = WEEK_ORDER.indexOf(weekStart);
+  const orderedWeek = [...WEEK_ORDER.slice(startIndex), ...WEEK_ORDER.slice(0, startIndex)];
+  const dayOrder = new Map(orderedWeek.map((day, index) => [day, index]));
+  return nextRows.sort(
+    (a, b) => (dayOrder.get(a.label as WeekStartDay) ?? WEEK_ORDER.length) -
+      (dayOrder.get(b.label as WeekStartDay) ?? WEEK_ORDER.length)
+  );
+}
 
 function makeRows(
   days: string[],
@@ -130,6 +160,8 @@ export function TimesheetCalculator({
   const [showSecondShift, setShowSecondShift] = useState<boolean>(false);
   const [employeeName, setEmployeeName] = useState<string>('');
   const [weekOf, setWeekOf] = useState<string>('');
+  const [workweekStart, setWorkweekStart] = useState<WeekStartDay>('Monday');
+  const [lunchMeridiem, setLunchMeridiem] = useState<Record<string, { lunchOut?: 'AM' | 'PM'; lunchIn?: 'AM' | 'PM' }>>({});
   const [statusMsg, setStatusMsg] = useState<string>('');
   const [undoSnapshot, setUndoSnapshot] = useState<{ w1: DayInput[]; w2: DayInput[] } | null>(null);
   const usedTrackedRef = useRef(false);
@@ -162,7 +194,15 @@ export function TimesheetCalculator({
       const saved = localStorage.getItem(storageKey);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed.w1) && parsed.w1.length > 0) setRowsW1(parsed.w1);
+        const savedWeekStart = WEEK_ORDER.find((day) => day === parsed.weekStart) ?? 'Monday';
+        if (preset === 'timecard' && parsed.weekStart) setWorkweekStart(savedWeekStart);
+        if (Array.isArray(parsed.w1) && parsed.w1.length > 0) {
+          setRowsW1(
+            preset === 'timecard' && savedWeekStart !== 'Monday'
+              ? orderRowsForWeekStart(parsed.w1, savedWeekStart, true)
+              : parsed.w1
+          );
+        }
         if (Array.isArray(parsed.w2)) setRowsW2(parsed.w2);
         if (parsed.rate !== undefined) setHourlyRate(String(parsed.rate));
       }
@@ -175,12 +215,17 @@ export function TimesheetCalculator({
     try {
       localStorage.setItem(
         storageKey,
-        JSON.stringify({ w1: rowsW1, w2: rowsW2, rate: hourlyRate })
+        JSON.stringify({
+          w1: rowsW1,
+          w2: rowsW2,
+          rate: hourlyRate,
+          ...(preset === 'timecard' ? { weekStart: workweekStart } : {}),
+        })
       );
     } catch {
       // Ignore quota errors
     }
-  }, [rowsW1, rowsW2, hourlyRate, storageKey]);
+  }, [rowsW1, rowsW2, hourlyRate, storageKey, preset, workweekStart]);
 
   const numericRate = hourlyRate.trim() === '' ? 0 : Number(hourlyRate);
   const rateError =
@@ -234,6 +279,51 @@ export function TimesheetCalculator({
   const updateRow = (idx: number, patch: Partial<DayInput>) => {
     markUsed();
     setActiveRows((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
+  };
+
+  const getLunchMeridiem = (row: DayInput, field: 'lunchOut' | 'lunchIn'): 'AM' | 'PM' => {
+    const raw = row[field] ?? '';
+    const parsed = parseTimeInput(raw);
+    if (parsed.value?.hasMeridiem) return parsed.value.minutes >= 12 * 60 ? 'PM' : 'AM';
+    return lunchMeridiem[row.id]?.[field] ?? detectMeridiem(raw) ?? 'AM';
+  };
+
+  const updateLunchTime = (idx: number, row: DayInput, field: 'lunchOut' | 'lunchIn', value: string) => {
+    updateRow(idx, field === 'lunchOut' ? { lunchOut: value } : { lunchIn: value });
+    const suffix = value.trim().match(/(?:am|pm|a|p)$/i)?.[0];
+    if (suffix) {
+      setLunchMeridiem((prev) => ({
+        ...prev,
+        [row.id]: { ...prev[row.id], [field]: suffix.toLowerCase().startsWith('p') ? 'PM' : 'AM' },
+      }));
+    }
+  };
+
+  const toggleLunchTimeMeridiem = (idx: number, row: DayInput, field: 'lunchOut' | 'lunchIn') => {
+    const current = getLunchMeridiem(row, field);
+    const next = current === 'PM' ? 'AM' : 'PM';
+    const raw = row[field] ?? '';
+    setLunchMeridiem((prev) => ({ ...prev, [row.id]: { ...prev[row.id], [field]: next } }));
+    if (raw.trim()) {
+      updateRow(idx, field === 'lunchOut'
+        ? { lunchOut: setTimeMeridiem(raw, next) }
+        : { lunchIn: setTimeMeridiem(raw, next) });
+    }
+  };
+
+  const normalizeLunchTime = (idx: number, row: DayInput, field: 'lunchOut' | 'lunchIn') => {
+    const raw = row[field] ?? '';
+    const parsed = parseTimeInput(raw);
+    if (!raw.trim() || !parsed.value || parsed.value.hasMeridiem) return;
+    const meridiem = lunchMeridiem[row.id]?.[field] ?? detectMeridiem(raw) ?? 'AM';
+    updateRow(idx, field === 'lunchOut'
+      ? { lunchOut: setTimeMeridiem(raw, meridiem) }
+      : { lunchIn: setTimeMeridiem(raw, meridiem) });
+  };
+
+  const handleWorkweekStartChange = (weekStart: WeekStartDay) => {
+    setWorkweekStart(weekStart);
+    setRowsW1((prev) => orderRowsForWeekStart(prev, weekStart, true));
   };
 
   const addDayRow = () => {
@@ -297,6 +387,7 @@ export function TimesheetCalculator({
 
   const handleClear = () => {
     setUndoSnapshot({ w1: rowsW1, w2: rowsW2 });
+    setLunchMeridiem({});
     setRowsW1((prev) =>
       prev.map((r) => ({ ...r, clockIn: '', clockOut: '', breakMinutes: 0, lunchOut: '', lunchIn: '', clockIn2: '', clockOut2: '', isHoliday: false, amPmConfirmed: false }))
     );
@@ -318,9 +409,14 @@ export function TimesheetCalculator({
 
   const loadExample = () => {
     markUsed();
-    setRowsW1(initial.w1);
+    setRowsW1(
+      preset === 'timecard'
+        ? orderRowsForWeekStart(initial.w1, workweekStart, workweekStart !== 'Monday')
+        : initial.w1
+    );
     setRowsW2(initial.w2);
     setHourlyRate('20');
+    setLunchMeridiem({});
     setStatusMsg('Loaded sample schedule.');
   };
 
@@ -342,23 +438,50 @@ export function TimesheetCalculator({
   };
 
   const handleDownloadCsv = () => {
-    const headers = ['Day', 'Clock In', 'Clock Out', 'Break (min)', 'Holiday', 'Paid (HH:MM)', 'Decimal Hours'];
-    const csvRows = [headers.join(',')];
+    const isTimeCard = preset === 'timecard';
+    const headers = isTimeCard
+      ? ['Day', 'Clock In', 'Lunch Out', 'Lunch In', 'Clock Out', 'Break (min)', 'Holiday', 'Paid (HH:MM)', 'Decimal Hours']
+      : ['Day', 'Clock In', 'Clock Out', 'Break (min)', 'Holiday', 'Paid (HH:MM)', 'Decimal Hours'];
+    const quoteCsv = (value: string) => `"${value.replace(/"/g, '""')}"`;
+    const csvRows = isTimeCard
+      ? [
+          `"Employee Name",${quoteCsv(employeeName)}`,
+          `"Week Starting",${quoteCsv(weekOf)}`,
+          `"Workweek Starts On",${quoteCsv(workweekStart)}`,
+          '',
+          headers.join(','),
+        ]
+      : [headers.join(',')];
     activeRows.forEach((r, idx) => {
       const res = activeResult.days[idx];
-      csvRows.push(
-        [
-          `"${r.label}"`,
-          `"${r.clockIn}"`,
-          `"${r.clockOut}"`,
-          res?.breakMinutes ?? 0,
-          r.isHoliday ? 'Yes' : 'No',
-          res?.hhmm ?? '0:00',
-          res?.decimal ?? '0.00',
-        ].join(',')
-      );
+      const row = isTimeCard
+        ? [
+            quoteCsv(r.label),
+            quoteCsv(r.clockIn),
+            quoteCsv(r.lunchOut ?? ''),
+            quoteCsv(r.lunchIn ?? ''),
+            quoteCsv(r.clockOut),
+            String(res?.breakMinutes ?? 0),
+            r.isHoliday ? 'Yes' : 'No',
+            res?.hhmm ?? '0:00',
+            res?.decimal ?? '0.00',
+          ]
+        : [
+            quoteCsv(r.label),
+            quoteCsv(r.clockIn),
+            quoteCsv(r.clockOut),
+            String(res?.breakMinutes ?? 0),
+            r.isHoliday ? 'Yes' : 'No',
+            res?.hhmm ?? '0:00',
+            res?.decimal ?? '0.00',
+          ];
+      csvRows.push(row.join(','));
     });
-    csvRows.push(`"Total","","","","",${activeResult.totalHHMM},${activeResult.totalDecimal}`);
+    csvRows.push(
+      isTimeCard
+        ? [quoteCsv('Total'), '', '', '', '', '', '', activeResult.totalHHMM, activeResult.totalDecimal].join(',')
+        : [quoteCsv('Total'), '', '', '', '', activeResult.totalHHMM, activeResult.totalDecimal].join(',')
+    );
     const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -573,33 +696,56 @@ export function TimesheetCalculator({
       className="bg-white dark:bg-[#1E293B] rounded-2xl border border-[#CBD5E1] dark:border-[#334155] shadow-md p-4 sm:p-6 print-card"
     >
       {preset === 'timecard' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4 pb-4 border-b border-[#E2E8F0] dark:border-[#334155]">
-          <div>
-            <label htmlFor="tc-emp-name" className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
-              Employee Name (for print only)
-            </label>
-            <input
-              id="tc-emp-name"
-              type="text"
-              value={employeeName}
-              onChange={(e) => setEmployeeName(e.target.value)}
-              placeholder="e.g. Jordan Taylor"
-              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A]"
-            />
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 pb-4 border-b border-[#E2E8F0] dark:border-[#334155] no-print">
+            <div>
+              <label htmlFor="tc-emp-name" className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
+                Employee Name (optional)
+              </label>
+              <input
+                id="tc-emp-name"
+                type="text"
+                value={employeeName}
+                onChange={(e) => setEmployeeName(e.target.value)}
+                placeholder="e.g. Jordan Taylor"
+                className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A]"
+              />
+            </div>
+            <div>
+              <label htmlFor="tc-week-of" className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
+                Week Starting
+              </label>
+              <input
+                id="tc-week-of"
+                type="date"
+                value={weekOf}
+                onChange={(e) => setWeekOf(e.target.value)}
+                className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A]"
+              />
+            </div>
+            <div>
+              <label htmlFor="tc-week-start" className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
+                Workweek starts on
+              </label>
+              <select
+                id="tc-week-start"
+                value={workweekStart}
+                onChange={(e) => handleWorkweekStartChange(e.target.value as WeekStartDay)}
+                className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A]"
+              >
+                {WEEK_ORDER.map((day) => (
+                  <option key={day} value={day}>{day}</option>
+                ))}
+              </select>
+            </div>
           </div>
-          <div>
-            <label htmlFor="tc-week-of" className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
-              Week Of
-            </label>
-            <input
-              id="tc-week-of"
-              type="date"
-              value={weekOf}
-              onChange={(e) => setWeekOf(e.target.value)}
-              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A]"
-            />
+          <div className="print-only mb-4 pb-3 border-b border-slate-400 text-sm">
+            <h2 className="text-xl font-bold mb-2">Time Card</h2>
+            <p>Employee Name: {employeeName || '____________________________'}</p>
+            <p>Week Starting: {weekOf || '________________'}</p>
+            <p>Workweek starts on: {workweekStart}</p>
           </div>
-        </div>
+        </>
       )}
 
       {preset === 'biweekly' && (
@@ -898,6 +1044,42 @@ export function TimesheetCalculator({
                   </span>
                 </div>
               </div>
+
+              {preset === 'timecard' && (
+                <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {(['lunchOut', 'lunchIn'] as const).map((field) => {
+                    const label = field === 'lunchOut' ? 'Lunch Out' : 'Lunch In';
+                    const value = row[field] ?? '';
+                    const meridiem = getLunchMeridiem(row, field);
+                    return (
+                      <div key={field}>
+                        <label htmlFor={`${row.id}-${field}`} className="block text-xs font-medium text-[#475569] dark:text-slate-300 mb-1">
+                          {label}
+                        </label>
+                        <div className="flex gap-1">
+                          <input
+                            id={`${row.id}-${field}`}
+                            type="text"
+                            value={value}
+                            placeholder={field === 'lunchOut' ? '12:00 PM' : '12:30 PM'}
+                            onChange={(e) => updateLunchTime(idx, row, field, e.target.value)}
+                            onBlur={() => normalizeLunchTime(idx, row, field)}
+                            className="w-full min-w-0 h-11 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Toggle ${label} AM/PM for ${row.label}`}
+                            onClick={() => toggleLunchTimeMeridiem(idx, row, field)}
+                            className="px-2 h-11 rounded-lg text-xs font-bold border border-[#CBD5E1] dark:border-[#475569] bg-[#EEF3F8] dark:bg-[#0F172A] text-[#0B2A4A] dark:text-[#2DD4BF] hover:bg-[#E2E8F0] dark:hover:bg-[#334155] shrink-0 cursor-pointer"
+                          >
+                            {meridiem}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               {showSecondShift && (
                 <div className="mt-2.5 pt-2.5 border-t border-[#E2E8F0] dark:border-[#334155] grid grid-cols-2 sm:grid-cols-6 gap-2">
