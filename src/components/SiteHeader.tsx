@@ -103,7 +103,7 @@ export function SiteHeader() {
         ref={headerRef}
         className="sticky top-0 z-50 bg-white/95 dark:bg-[#0B1220]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#1E293B] shadow-xs no-print"
       >
-        <div className="max-w-7xl mx-auto px-1 sm:px-6 h-16 flex items-center justify-between gap-1 sm:gap-4">
+        <div className="max-w-7xl mx-auto px-1 min-[640px]:px-6 h-16 flex items-center justify-between gap-0.5 min-[768px]:gap-4">
           {/* 1. Left: Logo + Site Name */}
           <Link
             href="/"
@@ -111,7 +111,7 @@ export function SiteHeader() {
             className="flex items-center shrink-0 min-h-[44px]"
             aria-label="TimeSheet Calculator Home"
           >
-            <BrandLogo />
+            <BrandLogo compactOnMobile />
           </Link>
 
           {/* 2. Center Menu (Desktop) */}
@@ -299,7 +299,7 @@ export function SiteHeader() {
           </nav>
 
           {/* 3. Right: Search + Dark/Light Toggle + Mobile Hamburger */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-0 min-[768px]:gap-2 shrink-0">
             {/* Search button (compact bar on desktop, icon on small mobile) */}
             <button
               type="button"
@@ -308,24 +308,26 @@ export function SiteHeader() {
                 setSearchOpen(true);
               }}
               aria-label="Search calculators and guides"
-              className="inline-flex items-center justify-center sm:justify-start gap-2 h-11 w-11 sm:w-44 md:w-52 px-0 sm:px-3.5 rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-[#F6F9FC] dark:bg-[#1E293B] text-[#475569] dark:text-slate-300 hover:border-[#0E7C86] dark:hover:border-[#2DD4BF] transition-colors"
+              className="group inline-flex items-center justify-center w-11 min-[640px]:w-44 min-[768px]:w-52 h-11 rounded-lg text-[#475569] dark:text-slate-300"
             >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-                className="shrink-0"
-              >
-                <circle cx="11" cy="11" r="7" />
-                <path d="M20 20l-3.5-3.5" />
-              </svg>
-              <span className="hidden sm:inline text-sm truncate">Search tools...</span>
+              <span className="inline-flex items-center justify-center min-[640px]:justify-start gap-2 w-10 h-10 min-[640px]:w-44 min-[768px]:w-52 min-[640px]:h-11 px-0 min-[640px]:px-3.5 rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-[#F6F9FC] dark:bg-[#1E293B] group-hover:border-[#0E7C86] dark:group-hover:border-[#2DD4BF] transition-colors">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  className="w-4 h-4 min-[768px]:w-[18px] min-[768px]:h-[18px] shrink-0"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="M20 20l-3.5-3.5" />
+                </svg>
+                <span className="hidden min-[640px]:inline text-sm truncate">Search tools...</span>
+              </span>
             </button>
 
             {/* Theme Toggle (Sun / Moon) */}
@@ -334,9 +336,10 @@ export function SiteHeader() {
               onClick={toggleTheme}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
               title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-[#F6F9FC] dark:bg-[#1E293B] text-[#0B2A4A] dark:text-[#F2A007] hover:bg-[#EEF3F8] dark:hover:bg-[#334155] transition-colors"
+              className="group inline-flex items-center justify-center w-11 h-11 rounded-lg text-[#0B2A4A] dark:text-[#F2A007]"
             >
-              {isDark ? (
+              <span className="inline-flex items-center justify-center w-10 h-10 min-[768px]:w-11 min-[768px]:h-11 rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-[#F6F9FC] dark:bg-[#1E293B] group-hover:bg-[#EEF3F8] dark:group-hover:bg-[#334155] transition-colors">
+                {isDark ? (
                 <svg
                   width="20"
                   height="20"
@@ -347,11 +350,12 @@ export function SiteHeader() {
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
+                  className="w-[18px] h-[18px] min-[768px]:w-5 min-[768px]:h-5"
                 >
                   <circle cx="12" cy="12" r="4" />
                   <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
                 </svg>
-              ) : (
+                ) : (
                 <svg
                   width="20"
                   height="20"
@@ -362,21 +366,24 @@ export function SiteHeader() {
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
+                  className="w-[18px] h-[18px] min-[768px]:w-5 min-[768px]:h-5"
                 >
                   <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
                 </svg>
-              )}
+                )}
+              </span>
             </button>
 
             {/* Mobile Hamburger */}
             <button
               type="button"
-              className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-lg border border-[#CBD5E1] dark:border-[#334155] text-[#0B2A4A] dark:text-slate-100 hover:bg-[#EEF3F8] dark:hover:bg-[#1E293B]"
+              className="group lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-lg text-[#0B2A4A] dark:text-slate-100"
               aria-expanded={mobileOpen}
               aria-controls="mobile-nav"
               aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
               onClick={() => setMobileOpen((v) => !v)}
             >
+              <span className="inline-flex items-center justify-center w-10 h-10 min-[768px]:w-11 min-[768px]:h-11 rounded-lg border border-[#CBD5E1] dark:border-[#334155] group-hover:bg-[#EEF3F8] dark:group-hover:bg-[#1E293B]">
               <svg
                 width="22"
                 height="22"
@@ -386,6 +393,7 @@ export function SiteHeader() {
                 strokeWidth="2.2"
                 strokeLinecap="round"
                 aria-hidden="true"
+                className="w-5 h-5 min-[768px]:w-[22px] min-[768px]:h-[22px]"
               >
                 {mobileOpen ? (
                   <path d="M6 6L18 18M6 18L18 6" />
@@ -393,6 +401,7 @@ export function SiteHeader() {
                   <path d="M4 7h16M4 12h16M4 17h16" />
                 )}
               </svg>
+              </span>
             </button>
           </div>
         </div>

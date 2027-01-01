@@ -124,7 +124,7 @@ export function ToolPageTemplate({ data, calculator, extraBottomSection }: ToolP
               <p className="text-base sm:text-lg text-[#334155] mt-2 max-w-3xl">{data.subtitle}</p>
             </div>
             {/* Compact Hero Illustration visible in first screen on mobile/tablet */}
-            <div className="lg:hidden shrink-0 w-full min-[768px]:w-44 mx-auto overflow-hidden rounded-xl border border-[#CBD5E1] dark:border-[#334155] shadow-sm">
+            <div className="hidden min-[768px]:block lg:hidden shrink-0 w-44 mx-auto overflow-hidden rounded-xl border border-[#CBD5E1] dark:border-[#334155] shadow-sm">
               <img
                 src="/images/time-sheet-calculator-hero-final.webp"
                 alt="Employee clocking in with a weekly time sheet, smiling clock and calendar illustration"

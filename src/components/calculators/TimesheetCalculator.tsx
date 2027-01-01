@@ -113,6 +113,7 @@ export function TimesheetCalculator({
   calculatorId = 'timesheet-main',
 }: TimesheetCalculatorProps) {
   const is24Hour = preset === 'military';
+  const isHomepageCalculator = calculatorId === 'home-timesheet';
   const storageKey = `tsc_v1_${preset}`;
   const initial = useMemo(() => getInitialRows(preset), [preset]);
 
@@ -415,6 +416,141 @@ export function TimesheetCalculator({
     'px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#FEF2F2] dark:bg-[#450A0A] text-[#B91C1C] dark:text-[#FCA5A5] border border-[#FECACA] dark:border-[#7F1D1D] hover:bg-[#FEE2E2] dark:hover:bg-[#7F1D1D] transition-colors tap-target cursor-pointer';
 
   const activeHolidayMin = preset === 'biweekly' ? biweeklyHolidayMin : activeResult.holidayMinutes;
+  const advancedSettingsControls = (
+    <>
+      <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 ${isHomepageCalculator ? '' : 'mb-4'} no-print`}>
+        <div>
+          <label htmlFor={`${calculatorId}-ot`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
+            Overtime Rule
+          </label>
+          <select
+            id={`${calculatorId}-ot`}
+            value={overtimeMode}
+            onChange={(e) => {
+              markUsed();
+              setOvertimeMode(e.target.value as OvertimeMode);
+            }}
+            className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
+          >
+            <option value="federal">US Federal (40h / week)</option>
+            <option value="california">California (Daily 8/12 + 7th Day)</option>
+            <option value="custom">Custom Threshold</option>
+            <option value="none">No Overtime</option>
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor={`${calculatorId}-round`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
+            Time Rounding
+          </label>
+          <select
+            id={`${calculatorId}-round`}
+            value={String(rounding)}
+            onChange={(e) => {
+              markUsed();
+              const val = e.target.value;
+              setRounding(val === 'none' ? 'none' : (Number(val) as 5 | 6 | 15));
+            }}
+            className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
+          >
+            <option value="none">None (exact minutes)</option>
+            <option value="5">Nearest 5 minutes</option>
+            <option value="6">Nearest 6 minutes (0.1 hr)</option>
+            <option value="15">Nearest 15 min (7-minute rule)</option>
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor={`${calculatorId}-rate`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
+            Hourly Rate (Optional)
+          </label>
+          <div className="flex">
+            <select
+              aria-label="Currency symbol"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value)}
+              className="h-11 px-2 rounded-l-lg border border-r-0 border-[#CBD5E1] bg-[#EEF3F8] text-[#0F172A]"
+            >
+              <option value="$">$</option>
+              <option value="£">£</option>
+              <option value="€">€</option>
+              <option value="C$">C$</option>
+            </select>
+            <input
+              id={`${calculatorId}-rate`}
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              placeholder="e.g. 20.00"
+              value={hourlyRate}
+              onChange={(e) => {
+                markUsed();
+                setHourlyRate(e.target.value);
+              }}
+              className={`w-full h-11 px-3 rounded-r-lg border ${
+                rateError ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#CBD5E1] bg-white'
+              } text-[#0F172A]`}
+            />
+          </div>
+          {rateError && <p className="text-xs text-[#B91C1C] mt-1">{rateError}</p>}
+        </div>
+
+        <div>
+          <label htmlFor={`${calculatorId}-holmult`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
+            Holiday Multiplier (x)
+          </label>
+          <input
+            id={`${calculatorId}-holmult`}
+            type="number"
+            min="1"
+            max="5"
+            step="0.1"
+            value={holidayMultiplier}
+            onChange={(e) => {
+              markUsed();
+              setHolidayMultiplier(e.target.value);
+            }}
+            className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
+          />
+        </div>
+      </div>
+
+      {overtimeMode === 'custom' && (
+        <div className={`grid grid-cols-2 gap-3 ${isHomepageCalculator ? '' : 'mb-4'} p-3 rounded-lg bg-[#F6F9FC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] no-print`}>
+          <div>
+            <label htmlFor={`${calculatorId}-cth`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
+              Weekly OT Threshold (hrs)
+            </label>
+            <input
+              id={`${calculatorId}-cth`}
+              type="number"
+              min="1"
+              max="168"
+              value={customThreshold}
+              onChange={(e) => setCustomThreshold(Number(e.target.value) || 40)}
+              className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white"
+            />
+          </div>
+          <div>
+            <label htmlFor={`${calculatorId}-cmul`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
+              Overtime Multiplier
+            </label>
+            <input
+              id={`${calculatorId}-cmul`}
+              type="number"
+              min="1"
+              max="5"
+              step="0.1"
+              value={customMultiplier}
+              onChange={(e) => setCustomMultiplier(Number(e.target.value) || 1.5)}
+              className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white"
+            />
+          </div>
+        </div>
+      )}
+    </>
+  );
 
   return (
     <section
@@ -514,139 +650,17 @@ export function TimesheetCalculator({
         </div>
       )}
 
-      {/* Main Options Bar: Overtime Rule, Rounding, Rate, Holiday Multiplier */}
       {preset !== 'compact' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4 no-print">
-          <div>
-            <label htmlFor={`${calculatorId}-ot`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
-              Overtime Rule
-            </label>
-            <select
-              id={`${calculatorId}-ot`}
-              value={overtimeMode}
-              onChange={(e) => {
-                markUsed();
-                setOvertimeMode(e.target.value as OvertimeMode);
-              }}
-              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
-            >
-              <option value="federal">US Federal (40h / week)</option>
-              <option value="california">California (Daily 8/12 + 7th Day)</option>
-              <option value="custom">Custom Threshold</option>
-              <option value="none">No Overtime</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor={`${calculatorId}-round`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
-              Time Rounding
-            </label>
-            <select
-              id={`${calculatorId}-round`}
-              value={String(rounding)}
-              onChange={(e) => {
-                markUsed();
-                const val = e.target.value;
-                setRounding(val === 'none' ? 'none' : (Number(val) as 5 | 6 | 15));
-              }}
-              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
-            >
-              <option value="none">None (exact minutes)</option>
-              <option value="5">Nearest 5 minutes</option>
-              <option value="6">Nearest 6 minutes (0.1 hr)</option>
-              <option value="15">Nearest 15 min (7-minute rule)</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor={`${calculatorId}-rate`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
-              Hourly Rate (Optional)
-            </label>
-            <div className="flex">
-              <select
-                aria-label="Currency symbol"
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-                className="h-11 px-2 rounded-l-lg border border-r-0 border-[#CBD5E1] bg-[#EEF3F8] text-[#0F172A]"
-              >
-                <option value="$">$</option>
-                <option value="£">£</option>
-                <option value="€">€</option>
-                <option value="C$">C$</option>
-              </select>
-              <input
-                id={`${calculatorId}-rate`}
-                type="number"
-                min="0"
-                step="0.01"
-                inputMode="decimal"
-                placeholder="e.g. 20.00"
-                value={hourlyRate}
-                onChange={(e) => {
-                  markUsed();
-                  setHourlyRate(e.target.value);
-                }}
-                className={`w-full h-11 px-3 rounded-r-lg border ${
-                  rateError ? 'border-[#B91C1C] bg-[#FEF2F2]' : 'border-[#CBD5E1] bg-white'
-                } text-[#0F172A]`}
-              />
+        isHomepageCalculator ? (
+          <details className="mb-4 rounded-xl border border-[#CBD5E1] dark:border-[#334155]">
+            <summary className="min-h-11 px-4 py-2 flex items-center cursor-pointer font-semibold text-sm text-[#0B2A4A] dark:text-white">
+              Advanced Settings
+            </summary>
+            <div className="px-3 pb-3 space-y-3">
+              {advancedSettingsControls}
             </div>
-            {rateError && <p className="text-xs text-[#B91C1C] mt-1">{rateError}</p>}
-          </div>
-
-          <div>
-            <label htmlFor={`${calculatorId}-holmult`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
-              Holiday Multiplier (x)
-            </label>
-            <input
-              id={`${calculatorId}-holmult`}
-              type="number"
-              min="1"
-              max="5"
-              step="0.1"
-              value={holidayMultiplier}
-              onChange={(e) => {
-                markUsed();
-                setHolidayMultiplier(e.target.value);
-              }}
-              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
-            />
-          </div>
-        </div>
-      )}
-
-      {overtimeMode === 'custom' && preset !== 'compact' && (
-        <div className="grid grid-cols-2 gap-3 mb-4 p-3 rounded-lg bg-[#F6F9FC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-[#334155] no-print">
-          <div>
-            <label htmlFor={`${calculatorId}-cth`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
-              Weekly OT Threshold (hrs)
-            </label>
-            <input
-              id={`${calculatorId}-cth`}
-              type="number"
-              min="1"
-              max="168"
-              value={customThreshold}
-              onChange={(e) => setCustomThreshold(Number(e.target.value) || 40)}
-              className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white"
-            />
-          </div>
-          <div>
-            <label htmlFor={`${calculatorId}-cmul`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
-              Overtime Multiplier
-            </label>
-            <input
-              id={`${calculatorId}-cmul`}
-              type="number"
-              min="1"
-              max="5"
-              step="0.1"
-              value={customMultiplier}
-              onChange={(e) => setCustomMultiplier(Number(e.target.value) || 1.5)}
-              className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white"
-            />
-          </div>
-        </div>
+          </details>
+        ) : advancedSettingsControls
       )}
 
       {/* Time Rows */}
@@ -963,24 +977,31 @@ export function TimesheetCalculator({
         <button type="button" onClick={loadExample} className={btnSoftTeal}>
           Load Example
         </button>
-        <button type="button" onClick={handleClear} className={btnDanger}>
-          Clear
-        </button>
-        {undoSnapshot && (
-          <button
-            type="button"
-            onClick={handleUndo}
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#FEF5E3] dark:bg-[#422006] text-[#92400E] dark:text-[#FBBF24] border border-[#F2A007] tap-target cursor-pointer"
-          >
-            Undo
-          </button>
+        {!isHomepageCalculator && (
+          <>
+            <button type="button" onClick={handleClear} className={btnDanger}>
+              Clear
+            </button>
+            {undoSnapshot && (
+              <button
+                type="button"
+                onClick={handleUndo}
+                className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#FEF5E3] dark:bg-[#422006] text-[#92400E] dark:text-[#FBBF24] border border-[#F2A007] tap-target cursor-pointer"
+              >
+                Undo
+              </button>
+            )}
+          </>
         )}
       </div>
 
       {/* Live Totals Summary */}
+      {isHomepageCalculator && (
+        <h2 className="mt-5 text-lg font-bold text-[#0B2A4A] dark:text-white">Your Results</h2>
+      )}
       <div
         aria-live="polite"
-        className={`mt-5 rounded-xl bg-[#0B2A4A] text-white p-4 sm:p-5 grid grid-cols-2 ${
+        className={`${isHomepageCalculator ? 'mt-3' : 'mt-5'} rounded-xl bg-[#0B2A4A] text-white p-4 sm:p-5 grid grid-cols-2 ${
           activeHolidayMin > 0 ? 'sm:grid-cols-5' : 'sm:grid-cols-4'
         } gap-4`}
       >
@@ -1100,6 +1121,22 @@ export function TimesheetCalculator({
           <button type="button" onClick={handleShareLink} className={btnSecondary}>
             Share Link
           </button>
+          {isHomepageCalculator && (
+            <>
+              <button type="button" onClick={handleClear} className={btnDanger}>
+                Clear
+              </button>
+              {undoSnapshot && (
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#FEF5E3] dark:bg-[#422006] text-[#92400E] dark:text-[#FBBF24] border border-[#F2A007] tap-target cursor-pointer"
+                >
+                  Undo
+                </button>
+              )}
+            </>
+          )}
         </div>
         <p className="text-[11px] text-[#475569] dark:text-slate-300">
           Saved locally in your browser. Nothing is uploaded.
