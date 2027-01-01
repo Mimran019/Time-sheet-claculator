@@ -103,7 +103,7 @@ export function SiteHeader() {
         ref={headerRef}
         className="sticky top-0 z-50 bg-white/95 dark:bg-[#0B1220]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-[#1E293B] shadow-xs no-print"
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-1 sm:px-6 h-16 flex items-center justify-between gap-1 sm:gap-4">
           {/* 1. Left: Logo + Site Name */}
           <Link
             href="/"
@@ -299,7 +299,7 @@ export function SiteHeader() {
           </nav>
 
           {/* 3. Right: Search + Dark/Light Toggle + Mobile Hamburger */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {/* Search button (compact bar on desktop, icon on small mobile) */}
             <button
               type="button"

@@ -116,7 +116,7 @@ export function ToolPageTemplate({ data, calculator, extraBottomSection }: ToolP
             </nav>
           )}
 
-          <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="mb-5 flex flex-col min-[768px]:flex-row min-[768px]:items-center justify-between gap-3">
             <div>
               <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0B2A4A] leading-tight">
                 {data.h1}
@@ -124,7 +124,7 @@ export function ToolPageTemplate({ data, calculator, extraBottomSection }: ToolP
               <p className="text-base sm:text-lg text-[#334155] mt-2 max-w-3xl">{data.subtitle}</p>
             </div>
             {/* Compact Hero Illustration visible in first screen on mobile/tablet */}
-            <div className="lg:hidden shrink-0 w-36 sm:w-44 overflow-hidden rounded-xl border border-[#CBD5E1] dark:border-[#334155] shadow-sm">
+            <div className="lg:hidden shrink-0 w-full min-[768px]:w-44 mx-auto overflow-hidden rounded-xl border border-[#CBD5E1] dark:border-[#334155] shadow-sm">
               <img
                 src="/images/time-sheet-calculator-hero-final.webp"
                 alt="Employee clocking in with a weekly time sheet, smiling clock and calendar illustration"

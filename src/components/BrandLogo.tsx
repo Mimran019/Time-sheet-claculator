@@ -18,7 +18,7 @@ export function BrandLogo({
   const check = isMono ? '#0F172A' : '#0B2A4A';
 
   return (
-    <span className={`inline-flex items-center gap-2.5 select-none ${className}`}>
+    <span className={`inline-flex items-center gap-2 sm:gap-2.5 select-none ${className}`}>
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 64 64"
@@ -26,7 +26,7 @@ export function BrandLogo({
         height="32"
         fill="none"
         aria-hidden="true"
-        className="shrink-0 rounded-lg"
+        className="w-7 h-7 sm:w-8 sm:h-8 shrink-0 rounded-lg"
       >
         <rect width="64" height="64" rx="14" fill={bg} />
         <circle cx="30" cy="32" r="18" stroke={ring} strokeWidth="4" fill="#FFFFFF" fillOpacity="0.06" />
@@ -47,7 +47,7 @@ export function BrandLogo({
         />
       </svg>
       {showWordmark && (
-        <span className="font-bold tracking-tight text-lg sm:text-[19px] leading-none text-[#0B2A4A] dark:text-white">
+        <span className="font-bold tracking-tight max-[379px]:text-xs text-sm sm:text-[19px] leading-none text-[#0B2A4A] dark:text-white">
           TimeSheet <span className="text-[#0E7C86] dark:text-[#2DD4BF]">Calculator</span>
         </span>
       )}
