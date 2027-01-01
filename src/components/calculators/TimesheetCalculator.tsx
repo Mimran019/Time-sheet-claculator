@@ -256,13 +256,13 @@ export function TimesheetCalculator({
 
   const addWeekend = () => {
     markUsed();
-    setRowsW1((prev) => {
-      const hasSat = prev.some((r) => r.label === 'Saturday');
-      if (hasSat) return prev;
+    setActiveRows((prev) => {
+      const hasWeekend = prev.some((r) => r.label === 'Saturday' || r.label === 'Sunday');
+      if (hasWeekend) return prev;
       return [
         ...prev,
-        { id: `sat-${Date.now()}`, label: 'Saturday', clockIn: '', clockOut: '', breakMinutes: 0, isHoliday: false },
-        { id: `sun-${Date.now()}`, label: 'Sunday', clockIn: '', clockOut: '', breakMinutes: 0, isHoliday: false },
+        { id: `w${activeWeekTab}-sat-${Date.now()}`, label: 'Saturday', clockIn: '', clockOut: '', breakMinutes: 0, isHoliday: false },
+        { id: `w${activeWeekTab}-sun-${Date.now()}`, label: 'Sunday', clockIn: '', clockOut: '', breakMinutes: 0, isHoliday: false },
       ];
     });
   };
@@ -990,11 +990,13 @@ export function TimesheetCalculator({
         <button type="button" onClick={addDayRow} className={btnSecondary}>
           + Add Day
         </button>
-        {preset === 'default' && !rowsW1.some((r) => r.label === 'Saturday') && (
-          <button type="button" onClick={addWeekend} className={btnSecondary}>
-            + Add Weekend
-          </button>
-        )}
+        {preset !== 'compact' &&
+          preset !== 'workHours' &&
+          !activeRows.some((r) => r.label === 'Saturday' || r.label === 'Sunday') && (
+            <button type="button" onClick={addWeekend} className={btnSecondary}>
+              + Add Weekend
+            </button>
+          )}
         <button type="button" onClick={() => setShowSecondShift((v) => !v)} className={btnSecondary}>
           {showSecondShift ? 'Hide 2nd Shift' : '+ 2nd Shift'}
         </button>
