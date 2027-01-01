@@ -8,19 +8,46 @@ export function ContactForm() {
   const [message, setMessage] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (honeypot) return;
     if (!name.trim() || !email.trim() || !message.trim()) return;
-    setSubmitted(true);
+
+    setError('');
+
+    try {
+      const response = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          access_key: 'f8f72b4f-2b5a-48c5-8900-452e84b02e75',
+          name: name.trim(),
+          email: email.trim(),
+          message: message.trim(),
+        }),
+      });
+
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Unable to send your message.');
+      }
+
+      setSubmitted(true);
+    } catch {
+      setError('We could not send your message. Please try again or email us directly.');
+    }
   };
 
   return submitted ? (
     <div role="status" className="rounded-xl bg-[#E6F4F5] dark:bg-[#13333A] border border-[#0E7C86]/30 dark:border-[#2DD4BF]/30 p-5 text-[#0B2A4A] dark:text-white">
       <p className="font-bold">Thank you for your message.</p>
       <p className="text-sm mt-1">
-        We have recorded your inquiry locally in this session. For urgent site feedback, please verify your owner contact email configuration in deployment settings.
+        Your message has been sent successfully. We will review it as soon as possible.
       </p>
     </div>
   ) : (
@@ -42,6 +69,11 @@ export function ContactForm() {
         <label htmlFor="c-msg" className="block text-xs font-semibold text-[#334155] mb-1">Message</label>
         <textarea id="c-msg" rows={4} required value={message} onChange={(e) => setMessage(e.target.value)} className="w-full p-3 rounded-lg border border-[#CBD5E1]" />
       </div>
+      {error && (
+        <p role="alert" className="text-sm font-semibold text-red-700">
+          {error}
+        </p>
+      )}
       <button type="submit" className="px-5 py-2.5 rounded-lg text-sm font-semibold bg-[#0B2A4A] text-white hover:bg-[#0E7C86] tap-target">
         Send Message
       </button>

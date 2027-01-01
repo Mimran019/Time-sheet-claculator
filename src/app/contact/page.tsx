@@ -40,6 +40,9 @@ export default function ContactPage() {
         <p className="text-[#334155]">
           Found a bug, rounding question, or broken link? Send a message to the TimeSheet Calculator Team below.
         </p>
+        <p className="text-[#334155]">
+          Email: <a href="mailto:contact@timesheetcalculator.site" className="text-[#0E7C86] underline font-medium">contact@timesheetcalculator.site</a>
+        </p>
 
         <ContactForm />
       </div>
