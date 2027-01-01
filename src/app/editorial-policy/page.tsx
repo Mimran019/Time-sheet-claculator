@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { SITE_URL } from '@/lib/schema';
 
 export const metadata: Metadata = {
   title: 'Editorial Policy | TimeSheet Calculator',
@@ -8,8 +9,18 @@ export const metadata: Metadata = {
 };
 
 export default function EditorialPolicyPage() {
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+      { '@type': 'ListItem', position: 2, name: 'Editorial Policy', item: `${SITE_URL}/editorial-policy/` },
+    ],
+  };
+
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 space-y-5">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
       <nav aria-label="Breadcrumb" className="text-xs sm:text-sm text-[#475569]">
         <ol className="flex items-center gap-1.5">
           <li><Link href="/" className="hover:text-[#0E7C86] hover:underline">Home</Link></li>
