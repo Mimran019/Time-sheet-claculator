@@ -308,9 +308,9 @@ export function SiteHeader() {
                 setSearchOpen(true);
               }}
               aria-label="Search calculators and guides"
-              className="group inline-flex items-center justify-center w-11 min-[640px]:w-44 min-[768px]:w-52 h-11 rounded-lg text-[#475569] dark:text-slate-300"
+              className="group inline-flex items-center justify-center w-11 min-[768px]:w-52 h-11 rounded-lg text-[#475569] dark:text-slate-300"
             >
-              <span className="inline-flex items-center justify-center min-[640px]:justify-start gap-2 w-10 h-10 min-[640px]:w-44 min-[768px]:w-52 min-[640px]:h-11 px-0 min-[640px]:px-3.5 rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-[#F6F9FC] dark:bg-[#1E293B] group-hover:border-[#0E7C86] dark:group-hover:border-[#2DD4BF] transition-colors">
+              <span className="inline-flex items-center justify-center gap-2 w-10 h-10 min-[768px]:w-52 min-[768px]:h-11 px-0 min-[768px]:px-3.5 rounded-lg border border-[#CBD5E1] dark:border-[#334155] bg-[#F6F9FC] dark:bg-[#1E293B] group-hover:border-[#0E7C86] dark:group-hover:border-[#2DD4BF] transition-colors">
                 <svg
                   width="18"
                   height="18"
@@ -326,7 +326,7 @@ export function SiteHeader() {
                   <circle cx="11" cy="11" r="7" />
                   <path d="M20 20l-3.5-3.5" />
                 </svg>
-                <span className="hidden min-[640px]:inline text-sm truncate">Search tools...</span>
+                <span className="hidden min-[768px]:inline text-sm truncate">Search tools...</span>
               </span>
             </button>
 
