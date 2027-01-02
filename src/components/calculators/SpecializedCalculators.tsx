@@ -940,6 +940,14 @@ const FULL_24_HOURS = Array.from({ length: 24 }, (_, h) => {
   };
 });
 
+const QUARTER_HOUR_TIMES = Array.from({ length: 96 }, (_, index) => {
+  const minutes = index * 15;
+  return {
+    military: formatMinutes24(minutes),
+    standard: formatMinutes12(minutes),
+  };
+});
+
 export function MilitaryTimeSuite() {
   const [stdInput, setStdInput, standardStatus] = useBrowserSavedValue('tsc_military_standard', '5:30');
   const [stdMeridiem, setStdMeridiem, meridiemStatus] = useBrowserSavedValue<'AM' | 'PM'>('tsc_military_meridiem', 'PM');
@@ -1080,7 +1088,11 @@ export function MilitaryTimeSuite() {
         </div>
       </section>
 
-      <TimesheetCalculator preset="military" calculatorId="military" />
+      <nav aria-label="Military time page sections" className="flex flex-wrap gap-3 text-sm font-semibold">
+        <a href="#military-hourly-chart" className="text-[#0E7C86] underline">24-hour chart</a>
+        <a href="#military-quarter-chart" className="text-[#0E7C86] underline">15-minute chart</a>
+        <a href="#military-weekly-timesheet" className="text-[#0E7C86] underline">Weekly timesheet</a>
+      </nav>
 
       <section className="military-chart-print bg-white dark:bg-[#1E293B] rounded-2xl border border-[#CBD5E1] dark:border-[#334155] p-5">
         <div className="flex justify-end mb-3 no-print">
@@ -1092,7 +1104,7 @@ export function MilitaryTimeSuite() {
             Print chart
           </button>
         </div>
-        <h2 className="text-lg font-bold text-[#0B2A4A] dark:text-white mb-3">
+        <h2 id="military-hourly-chart" className="scroll-mt-24 text-lg font-bold text-[#0B2A4A] dark:text-white mb-3">
           Complete 24-Hour Military Time Chart (0000 to 2300)
         </h2>
         <div className="overflow-x-auto rounded-xl border border-[#CBD5E1] dark:border-[#334155]">
@@ -1115,6 +1127,33 @@ export function MilitaryTimeSuite() {
             </tbody>
           </table>
         </div>
+        <h2 id="military-quarter-chart" className="scroll-mt-24 mt-6 text-lg font-bold text-[#0B2A4A] dark:text-white mb-3">
+          Military Time Every 15 Minutes (0000 to 2345)
+        </h2>
+        <div className="overflow-x-auto rounded-xl border border-[#CBD5E1] dark:border-[#334155]">
+          <table className="w-full text-left text-sm border-collapse">
+            <thead className="bg-[#EEF3F8] dark:bg-[#0F172A] text-[#0B2A4A] dark:text-white">
+              <tr>
+                <th className="px-3 py-2 font-semibold border-b border-[#CBD5E1]">Military Time</th>
+                <th className="px-3 py-2 font-semibold border-b border-[#CBD5E1]">Standard Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              {QUARTER_HOUR_TIMES.map((row) => (
+                <tr key={row.military} className="border-b border-[#E2E8F0] last:border-b-0">
+                  <td className="px-3 py-1.5 font-mono font-bold text-[#0B2A4A] dark:text-[#2DD4BF]">{row.military}</td>
+                  <td className="px-3 py-1.5 text-[#1E293B] dark:text-slate-200">{row.standard}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="military-weekly-timesheet" className="scroll-mt-24">
+        <h2 className="text-xl font-bold text-[#0B2A4A] dark:text-white mb-2">Weekly Military Time Timesheet</h2>
+        <p className="text-sm text-[#475569] dark:text-slate-300 mb-3">Enter 24-hour clock-in and clock-out times to total work hours for the week.</p>
+        <TimesheetCalculator preset="military" calculatorId="military" advancedSettingsAlwaysCollapsed />
       </section>
     </div>
   );

@@ -16,6 +16,8 @@ export interface DayInput {
   breakMinutes: number | string;
   lunchOut?: string;
   lunchIn?: string;
+  otherBreakMinutes?: number | string;
+  breakPeriods?: Array<{ outTime: string; inTime: string; isPaid?: boolean }>;
   isPaidBreak?: boolean;
   isHoliday?: boolean;
   amPmConfirmed?: boolean;
@@ -52,6 +54,7 @@ export interface WeekResult {
   overtime15Minutes: number;
   overtime20Minutes: number;
   holidayMinutes: number;
+  ptoMinutes: number;
   regularPay: number;
   overtimePay: number;
   holidayPay: number;
@@ -278,17 +281,44 @@ export function calculateDayShift(
     return emptyResult('Shift cannot exceed 24 hours');
   }
 
-  // Break calculation: either explicit lunchOut/lunchIn or breakMinutes
+  // Break calculation supports a simple duration or one or more punch pairs.
   let unpaidBreak = 0;
-  if (day.lunchOut?.trim() && day.lunchIn?.trim()) {
-    const lOut = parseTimeInput(day.lunchOut);
-    const lIn = parseTimeInput(day.lunchIn);
+  const hasLunchOut = Boolean(day.lunchOut?.trim());
+  const hasLunchIn = Boolean(day.lunchIn?.trim());
+  if (hasLunchOut !== hasLunchIn) {
+    return emptyResult('Both lunch out and lunch in times are required');
+  }
+
+  if (day.breakPeriods?.length) {
+    for (const period of day.breakPeriods) {
+      if (!period.outTime.trim() || !period.inTime.trim()) {
+        return emptyResult('Each break period requires both an out and in time');
+      }
+      const breakOut = parseTimeInput(period.outTime);
+      const breakIn = parseTimeInput(period.inTime);
+      if (breakOut.error || !breakOut.value || breakIn.error || !breakIn.value) {
+        return emptyResult('Invalid break period time');
+      }
+      let duration = breakIn.value.minutes - breakOut.value.minutes;
+      if (duration < 0) duration += 1440;
+      if (!period.isPaid) unpaidBreak += duration;
+    }
+  } else if (hasLunchOut && hasLunchIn) {
+    const lOut = parseTimeInput(day.lunchOut ?? '');
+    const lIn = parseTimeInput(day.lunchIn ?? '');
     if (lOut.error || !lOut.value || lIn.error || !lIn.value) {
       return emptyResult('Invalid lunch out/in time');
     }
     let lDiff = lIn.value.minutes - lOut.value.minutes;
     if (lDiff < 0) lDiff += 1440;
     unpaidBreak = day.isPaidBreak ? 0 : lDiff;
+    if (!day.isPaidBreak) {
+      const otherBreak = Number(day.otherBreakMinutes || 0);
+      if (Number.isNaN(otherBreak) || otherBreak < 0) {
+        return emptyResult('Break minutes cannot be negative');
+      }
+      unpaidBreak += Math.round(otherBreak);
+    }
   } else {
     const parsedBreak = Number(day.breakMinutes || 0);
     if (Number.isNaN(parsedBreak) || parsedBreak < 0) {
@@ -331,6 +361,7 @@ export interface WeekOptions {
   customMultiplier?: number;
   holidayMultiplier?: number;
   is24HourMode?: boolean;
+  ptoMinutes?: number;
 }
 
 export function calculateWeek(daysInput: DayInput[], opts: WeekOptions = {}): WeekResult {
@@ -348,10 +379,14 @@ export function calculateWeek(daysInput: DayInput[], opts: WeekOptions = {}): We
 
   const days = daysInput.map((d) => calculateDayShift(d, rounding, is24HourMode));
   const hasErrors = days.some((d) => d.error !== null);
+  const ptoMinutes = Number.isFinite(opts.ptoMinutes) && (opts.ptoMinutes ?? 0) > 0
+    ? Math.round(opts.ptoMinutes ?? 0)
+    : 0;
 
   // Exclude unconfirmed unrealistic AM/PM rows from totals
   const countedDays = days.filter((d) => !d.needsAmPmConfirm);
-  const totalPaidMinutes = countedDays.reduce((acc, d) => acc + d.paidMinutes, 0);
+  const totalWorkedMinutes = countedDays.reduce((acc, d) => acc + d.paidMinutes, 0);
+  const totalPaidMinutes = totalWorkedMinutes + ptoMinutes;
   const holidayMinutes = countedDays
     .filter((d) => d.isHoliday)
     .reduce((acc, d) => acc + d.paidMinutes, 0);
@@ -407,6 +442,7 @@ export function calculateWeek(daysInput: DayInput[], opts: WeekOptions = {}): We
     }
   }
 
+  regularMinutes += ptoMinutes;
   const mult15 = overtimeMode === 'custom' ? customMult : 1.5;
   const regularPay = (regularMinutes / 60) * rate;
   const overtimePay = (overtime15Minutes / 60) * rate * mult15 + (overtime20Minutes / 60) * rate * 2.0;
@@ -422,6 +458,7 @@ export function calculateWeek(daysInput: DayInput[], opts: WeekOptions = {}): We
     overtime15Minutes,
     overtime20Minutes,
     holidayMinutes,
+    ptoMinutes,
     regularPay,
     overtimePay,
     holidayPay,

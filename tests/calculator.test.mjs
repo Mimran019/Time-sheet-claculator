@@ -234,3 +234,47 @@ test('QA 15: Unrealistic day without AM/PM (>=16h) excluded until confirmed', ()
   assert.equal(week.days[0].needsAmPmConfirm, true);
   assert.equal(week.totalPaidMinutes, 0);
 });
+
+test('Lunch plus other breaks subtracts both intervals', () => {
+  const result = calculateDayShift({
+    id: 'breaks',
+    label: 'Monday',
+    clockIn: '9:00 AM',
+    clockOut: '5:30 PM',
+    breakMinutes: 0,
+    lunchOut: '12:00 PM',
+    lunchIn: '12:30 PM',
+    otherBreakMinutes: 15,
+  });
+  assert.equal(result.hhmm, '7:45');
+  assert.equal(result.breakMinutes, 45);
+});
+
+test('Multiple break periods are summed and paid PTO does not count toward overtime', () => {
+  const day = calculateDayShift({
+    id: 'multiple-breaks',
+    label: 'Monday',
+    clockIn: '9:00 AM',
+    clockOut: '5:30 PM',
+    breakMinutes: 0,
+    breakPeriods: [
+      { outTime: '10:00 AM', inTime: '10:15 AM' },
+      { outTime: '12:00 PM', inTime: '12:30 PM' },
+    ],
+  });
+  assert.equal(day.hhmm, '7:45');
+
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((label) => ({
+    id: label,
+    label,
+    clockIn: '8:00 AM',
+    clockOut: '5:30 PM',
+    breakMinutes: 30,
+  }));
+  const week = calculateWeek(days, { hourlyRate: 20, ptoMinutes: 8 * 60 });
+  assert.equal(week.totalHHMM, '53:00');
+  assert.equal(week.ptoMinutes, 8 * 60);
+  assert.equal(week.regularMinutes, 48 * 60);
+  assert.equal(week.overtime15Minutes, 5 * 60);
+  assert.equal(week.grossPay.toFixed(2), '1110.00');
+});

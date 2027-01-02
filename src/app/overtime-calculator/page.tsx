@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { ToolPageTemplate } from '@/components/ToolPageTemplate';
-import { TimesheetCalculator } from '@/components/calculators/TimesheetCalculator';
+import { OvertimeCalculator } from '@/components/calculators/PrimaryCalculators';
 import { TOOLS_PART_1 } from '@/data/toolsPart1';
 
 const data = TOOLS_PART_1['/overtime-calculator/'];
@@ -13,5 +13,5 @@ export const metadata: Metadata = {
 };
 
 export default function OvertimeCalculatorPage() {
-  return <ToolPageTemplate data={data} calculator={<TimesheetCalculator preset="overtime" calculatorId="overtime" />} />;
+  return <ToolPageTemplate data={data} calculator={<OvertimeCalculator />} />;
 }

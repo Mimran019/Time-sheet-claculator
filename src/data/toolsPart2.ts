@@ -202,7 +202,7 @@ export const TOOLS_PART_2: Record<string, ToolPageData> = {
     breadcrumbLabel: 'Time Card',
     title: 'Time Card Calculator: Calculate Time Cards Free',
     metaDescription:
-      'Calculate a time card online: in and out punches, lunch, daily totals, overtime and pay. Print or save your time card as PDF.',
+      'Calculate a time card online with no signup: in and out punches, lunch, daily totals, overtime and pay. Print or save your time card as PDF.',
     h1: 'Free Time Card Calculator',
     subtitle: 'Total the punches on a time card and print it for sign-off.',
     hasLabourLawDisclaimer: true,
@@ -233,6 +233,13 @@ export const TOOLS_PART_2: Record<string, ToolPageData> = {
       'Use the Print / PDF button to generate a paper-ready time card with signature lines for both the employee and supervisor.',
     topicSections: [
       {
+        heading: 'Who Uses a Time Card Calculator?',
+        paragraphs: [
+          'Hourly employees, supervisors, and small businesses can use a printable time card to review attendance and paid hours. It is also useful for healthcare, hospitality, retail, and other teams that work varied or overnight shifts.',
+        ],
+        illustration: 'payroll',
+      },
+      {
         heading: 'Time Card vs Timesheet: What Is the Difference?',
         paragraphs: [
           'A time card traditionally records raw clock-in and clock-out punches for hourly attendance, whereas a timesheet logs hours worked by day, project, or task. Both spellings ("timecard" and "time card") mean the same thing.',
@@ -262,6 +269,18 @@ export const TOOLS_PART_2: Record<string, ToolPageData> = {
         description: 'Total 14 days across two separate workweeks.',
         href: '/biweekly-timesheet-calculator/',
         linkLabel: 'Open Biweekly Timesheet',
+      },
+      {
+        title: 'Healthcare and Overnight Shifts',
+        description: 'Review long or overnight punch pairs without AM/PM confusion.',
+        href: '/blog/night-shift-hours/',
+        linkLabel: 'Read the Night Shift Guide',
+      },
+      {
+        title: 'Small Business Timesheets',
+        description: 'Print a weekly card and export entries for payroll review.',
+        href: '/blog/timesheet-calculator-excel-google-sheets/',
+        linkLabel: 'See the Timesheet Template Guide',
       },
     ],
     commonMistakes: [
@@ -735,9 +754,9 @@ export const TOOLS_PART_2: Record<string, ToolPageData> = {
   '/military-time-calculator/': {
     slug: '/military-time-calculator/',
     breadcrumbLabel: 'Military Time',
-    title: 'Military Time Timesheet Calculator (24-Hour)',
+    title: 'Military Time Calculator + 24-Hour Chart (0000-2359)',
     metaDescription:
-      'Calculate work hours in 24-hour military time. Enter 0700 and 1530, subtract breaks and get weekly totals for payroll.',
+      'Convert military time to standard time and back: 1730 is 5:30 PM. Live military clock, full 24-hour chart, print chart, plus weekly hours.',
     h1: 'Military Time Timesheet Calculator',
     subtitle: '24-hour times in, paid hours out - no AM/PM confusion.',
     quickAnswer:
@@ -773,6 +792,18 @@ export const TOOLS_PART_2: Record<string, ToolPageData> = {
         ],
         illustration: 'formula',
       },
+      {
+        heading: 'Colon Format: 14:30 Is 1430',
+        paragraphs: [
+          'A colon is sometimes included for readability, but it does not change the value: 14:30 and 1430 both mean 2:30 PM. The calculator accepts common colon and four-digit forms; keep the hour from 00 to 23 and the minutes from 00 to 59.',
+        ],
+      },
+      {
+        heading: 'Common Military Time Mistakes',
+        paragraphs: [
+          'Do not subtract a four-digit number as if it were a decimal: 1530 minus 0745 is 7 hours 45 minutes, not 785 minutes. Remember that 0000 is midnight, 1200 is noon, and afternoon hours add 12 to the standard hour (except 12 PM).',
+        ],
+      },
     ],
     useCases: [
       {
@@ -804,6 +835,15 @@ export const TOOLS_PART_2: Record<string, ToolPageData> = {
         question: 'How do I calculate a shift past midnight?',
         answer: 'Add 24 hours to the end time, then subtract the start time.',
       },
+      ...Array.from({ length: 24 }, (_, hour) => {
+        const standardHour = hour % 12 || 12;
+        const meridiem = hour < 12 ? 'AM' : 'PM';
+        const military = String(hour).padStart(2, '0') + '00';
+        return {
+          question: `What is ${military} in regular time?`,
+          answer: `${military} is ${standardHour}:00 ${meridiem}. For example, 1400 is 2:00 PM.`,
+        };
+      }),
     ],
     relatedTools: [
       { href: '/work-hours-calculator/', label: 'Work Hours Calculator' },
