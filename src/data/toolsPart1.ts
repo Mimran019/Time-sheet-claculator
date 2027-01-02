@@ -90,8 +90,8 @@ export const TOOLS_PART_1: Record<string, ToolPageData> = {
     ],
     faqs: [
       {
-        question: 'Is this time sheet calculator free?',
-        answer: 'Yes. It is free to use and does not require an account.',
+        question: 'How many paid hours are 9:00 AM to 5:30 PM with a 30-minute lunch?',
+        answer: 'That shift is 8 paid hours. The elapsed time is 8 hours 30 minutes, then subtract the 30-minute unpaid lunch.',
       },
       {
         question: 'How do I calculate my time sheet hours?',
@@ -106,8 +106,8 @@ export const TOOLS_PART_1: Record<string, ToolPageData> = {
         answer: 'Yes. If clock out is earlier than clock in, the calculator treats it as the next day.',
       },
       {
-        question: 'Is my data saved or uploaded?',
-        answer: 'All calculations run in your browser. Your times are not sent to a server.',
+        question: 'How is overtime shown when I work 42.5 hours in one week?',
+        answer: 'Under the federal 40-hour workweek threshold, 40 hours are regular and the remaining 2.5 hours are overtime. State rules may differ.',
       },
     ],
     relatedTools: [

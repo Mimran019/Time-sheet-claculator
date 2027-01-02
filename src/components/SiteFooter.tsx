@@ -34,6 +34,7 @@ const TRUST_LINKS = [
   { href: '/disclaimer/', label: 'Disclaimer' },
   { href: '/editorial-policy/', label: 'Editorial Policy' },
   { href: '/sitemap/', label: 'HTML Sitemap' },
+  { href: '/sitemap.xml', label: 'XML Sitemap' },
 ];
 
 export function SiteFooter() {
@@ -42,7 +43,7 @@ export function SiteFooter() {
       <div className="max-w-6xl mx-auto px-4 py-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="md:col-span-1">
-            <div className="inline-block bg-white rounded-lg px-3 py-2 mb-3">
+            <div className="inline-block bg-white dark:bg-slate-900 rounded-lg px-3 py-2 mb-3">
               <BrandLogo />
             </div>
             <p className="text-sm text-slate-300 leading-relaxed">
@@ -59,7 +60,7 @@ export function SiteFooter() {
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="text-slate-200 hover:text-white hover:underline transition-colors"
+                    className="inline-flex min-h-10 items-center text-slate-200 hover:text-white hover:underline transition-colors"
                   >
                     {link.label}
                   </Link>
@@ -77,7 +78,7 @@ export function SiteFooter() {
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="text-slate-200 hover:text-white hover:underline transition-colors"
+                    className="inline-flex min-h-10 items-center text-slate-200 hover:text-white hover:underline transition-colors"
                   >
                     {link.label}
                   </Link>
@@ -86,6 +87,10 @@ export function SiteFooter() {
             </ul>
           </div>
         </div>
+
+        <p className="mt-6 text-sm">
+          Contact: <a href="mailto:contact@timesheetcalculator.site" className="inline-flex min-h-10 items-center text-slate-200 underline hover:text-white">contact@timesheetcalculator.site</a>
+        </p>
 
         <div className="mt-10 pt-6 border-t border-slate-700/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-300">
           <p>&copy; {new Date().getFullYear()} TimeSheet Calculator (timesheetcalculator.site). General information, not legal or tax advice.</p>

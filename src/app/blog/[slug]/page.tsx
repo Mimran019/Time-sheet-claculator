@@ -29,7 +29,7 @@ export async function generateMetadata({
           url: `https://timesheetcalculator.site/images/blog/${post.slug}.svg`,
           width: 1200,
           height: 630,
-          alt: `${post.title} illustration`,
+          alt: `${post.title}: ${post.directAnswer}`,
         },
       ],
     },

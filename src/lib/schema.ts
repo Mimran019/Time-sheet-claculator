@@ -149,31 +149,48 @@ export function buildItemListSchema(opts: {
   url: string;
   items: { name: string; url: string }[];
   breadcrumbs: BreadcrumbItem[];
+  faqs?: FaqItem[];
 }) {
+  const graph: Record<string, unknown>[] = [
+    buildOrganizationNode(),
+    {
+      '@type': 'ItemList',
+      name: opts.name,
+      url: opts.url,
+      itemListElement: opts.items.map((item, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: item.name,
+        url: item.url,
+      })),
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: opts.breadcrumbs.map((b, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: b.name,
+        item: b.url,
+      })),
+    },
+  ];
+
+  if (opts.faqs?.length) {
+    graph.push({
+      '@type': 'FAQPage',
+      mainEntity: opts.faqs.map((faq) => ({
+        '@type': 'Question',
+        name: faq.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.answer,
+        },
+      })),
+    });
+  }
+
   return {
     '@context': 'https://schema.org',
-    '@graph': [
-      buildOrganizationNode(),
-      {
-        '@type': 'ItemList',
-        name: opts.name,
-        url: opts.url,
-        itemListElement: opts.items.map((item, idx) => ({
-          '@type': 'ListItem',
-          position: idx + 1,
-          name: item.name,
-          url: item.url,
-        })),
-      },
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: opts.breadcrumbs.map((b, i) => ({
-          '@type': 'ListItem',
-          position: i + 1,
-          name: b.name,
-          item: b.url,
-        })),
-      },
-    ],
+    '@graph': graph,
   };
 }

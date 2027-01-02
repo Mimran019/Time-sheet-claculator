@@ -13,12 +13,72 @@ import {
 } from '@/lib/calc/engine';
 import { TimesheetCalculator } from './TimesheetCalculator';
 
+function useBrowserSavedValue<T>(key: string, initialValue: T) {
+  const [value, setValue] = useState<T>(initialValue);
+  const [readyToSave, setReadyToSave] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'loading' | 'saved' | 'error'>('loading');
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved !== null) setValue(JSON.parse(saved) as T);
+      setReadyToSave(true);
+    } catch {
+      setSaveStatus('error');
+    }
+  }, [key]);
+
+  useEffect(() => {
+    if (!readyToSave) return;
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      setSaveStatus('saved');
+    } catch {
+      setSaveStatus('error');
+    }
+  }, [key, readyToSave, value]);
+
+  return [value, setValue, saveStatus] as const;
+}
+
+function CalculatorPersistenceActions({
+  status,
+  onClear,
+}: {
+  status: 'loading' | 'saved' | 'error';
+  onClear: () => void;
+}) {
+  return (
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <p role="status" className={status === 'error' ? 'text-red-700' : 'text-[#475569]'}>
+        {status === 'saved' ? 'Saved in your browser' : status === 'error' ? 'Could not save or restore this calculator in your browser.' : 'Loading saved entries...'}
+      </p>
+      <button
+        type="button"
+        onClick={onClear}
+        className="min-h-10 rounded-lg border border-[#CBD5E1] bg-[#FEF2F2] px-3 text-xs font-semibold text-[#B91C1C] hover:bg-[#FEE2E2]"
+      >
+        Clear
+      </button>
+    </div>
+  );
+}
+
 /* 1. Clock Out Reverse Calculator */
 export function ClockOutCalculator() {
-  const [startTime, setStartTime] = useState('8:30 AM');
-  const [targetHours, setTargetHours] = useState('8');
-  const [breakMin, setBreakMin] = useState('30');
-  const [hoursWorkedSoFar, setHoursWorkedSoFar] = useState('');
+  const [startTime, setStartTime, startStatus] = useBrowserSavedValue('tsc_clockout_start', '8:30 AM');
+  const [targetHours, setTargetHours, targetStatus] = useBrowserSavedValue('tsc_clockout_target', '8');
+  const [breakMin, setBreakMin, breakStatus] = useBrowserSavedValue('tsc_clockout_break', '30');
+  const [hoursWorkedSoFar, setHoursWorkedSoFar, workedStatus] = useBrowserSavedValue('tsc_clockout_worked', '');
+  const persistenceStatus = [startStatus, targetStatus, breakStatus, workedStatus].includes('error')
+    ? 'error'
+    : [startStatus, targetStatus, breakStatus, workedStatus].every((status) => status === 'saved') ? 'saved' : 'loading';
+  const clearInputs = () => {
+    setStartTime('8:30 AM');
+    setTargetHours('8');
+    setBreakMin('30');
+    setHoursWorkedSoFar('');
+  };
 
   const effectiveTarget =
     hoursWorkedSoFar.trim() !== '' && !Number.isNaN(Number(hoursWorkedSoFar))
@@ -32,6 +92,7 @@ export function ClockOutCalculator() {
 
   return (
     <section aria-label="Clock Out Calculator" className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-5">
+      <CalculatorPersistenceActions status={persistenceStatus} onClear={clearInputs} />
       <div className="flex flex-wrap gap-2 mb-4">
         {[
           { label: '8h Shift', val: '8' },
@@ -143,10 +204,13 @@ export function ClockOutCalculator() {
 
 /* 2. Time and a Half Calculator */
 export function TimeAndAHalfCalculator() {
-  const [rate, setRate] = useState('20');
-  const [otHours, setOtHours] = useState('5');
-  const [multiplier, setMultiplier] = useState<1.5 | 2>(1.5);
-  const [showSheet, setShowSheet] = useState(false);
+  const [rate, setRate, rateStatus] = useBrowserSavedValue('tsc_time_half_rate', '20');
+  const [otHours, setOtHours, hoursStatus] = useBrowserSavedValue('tsc_time_half_hours', '5');
+  const [multiplier, setMultiplier, multiplierStatus] = useBrowserSavedValue<1.5 | 2>('tsc_time_half_multiplier', 1.5);
+  const [showSheet, setShowSheet, sheetStatus] = useBrowserSavedValue('tsc_time_half_sheet', false);
+  const persistenceStatus = [rateStatus, hoursStatus, multiplierStatus, sheetStatus].includes('error')
+    ? 'error'
+    : [rateStatus, hoursStatus, multiplierStatus, sheetStatus].every((status) => status === 'saved') ? 'saved' : 'loading';
 
   const r = Math.max(0, Number(rate) || 0);
   const h = Math.max(0, Number(otHours) || 0);
@@ -156,6 +220,15 @@ export function TimeAndAHalfCalculator() {
   return (
     <div className="space-y-4">
       <section aria-label="Time and a Half Calculator" className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-5">
+        <CalculatorPersistenceActions
+          status={persistenceStatus}
+          onClear={() => {
+            setRate('20');
+            setOtHours('5');
+            setMultiplier(1.5);
+            setShowSheet(false);
+          }}
+        />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label htmlFor="tah-rate" className="block text-xs font-semibold text-[#334155] mb-1">
@@ -241,9 +314,12 @@ export function TimeAndAHalfCalculator() {
 
 /* 3. Decimal Hours Converter + Timesheet */
 export function DecimalHoursCalculator() {
-  const [hours, setHours] = useState('7');
-  const [minutes, setMinutes] = useState('45');
-  const [decInput, setDecInput] = useState('0.40');
+  const [hours, setHours, hoursStatus] = useBrowserSavedValue('tsc_decimal_hours', '7');
+  const [minutes, setMinutes, minutesStatus] = useBrowserSavedValue('tsc_decimal_minutes', '45');
+  const [decInput, setDecInput, decimalStatus] = useBrowserSavedValue('tsc_decimal_input', '0.40');
+  const persistenceStatus = [hoursStatus, minutesStatus, decimalStatus].includes('error')
+    ? 'error'
+    : [hoursStatus, minutesStatus, decimalStatus].every((status) => status === 'saved') ? 'saved' : 'loading';
 
   const toDec = useMemo(
     () => convertHoursMinutesToDecimal(Number(hours || 0), Number(minutes || 0)),
@@ -254,6 +330,14 @@ export function DecimalHoursCalculator() {
   return (
     <div className="space-y-5">
       <section aria-label="Decimal Hours Converter" className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-5">
+        <CalculatorPersistenceActions
+          status={persistenceStatus}
+          onClear={() => {
+            setHours('7');
+            setMinutes('45');
+            setDecInput('0.40');
+          }}
+        />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="p-4 rounded-xl bg-[#F6F9FC] border border-[#E2E8F0]">
             <p className="text-sm font-bold text-[#0B2A4A] mb-3">Hours &amp; Minutes → Decimal</p>
@@ -319,9 +403,12 @@ export function DecimalHoursCalculator() {
 
 /* 4. Hours Between Two Times */
 export function HoursBetweenCalculator() {
-  const [fromTime, setFromTime] = useState('11:00 AM');
-  const [toTime, setToTime] = useState('7:00 PM');
-  const [breakMin, setBreakMin] = useState('0');
+  const [fromTime, setFromTime, fromStatus] = useBrowserSavedValue('tsc_between_from', '11:00 AM');
+  const [toTime, setToTime, toStatus] = useBrowserSavedValue('tsc_between_to', '7:00 PM');
+  const [breakMin, setBreakMin, breakStatus] = useBrowserSavedValue('tsc_between_break', '0');
+  const persistenceStatus = [fromStatus, toStatus, breakStatus].includes('error')
+    ? 'error'
+    : [fromStatus, toStatus, breakStatus].every((status) => status === 'saved') ? 'saved' : 'loading';
 
   const res = useMemo(
     () =>
@@ -337,6 +424,14 @@ export function HoursBetweenCalculator() {
 
   return (
     <section aria-label="Hours Between Two Times Calculator" className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-5">
+      <CalculatorPersistenceActions
+        status={persistenceStatus}
+        onClear={() => {
+          setFromTime('11:00 AM');
+          setToTime('7:00 PM');
+          setBreakMin('0');
+        }}
+      />
       <div className="flex flex-wrap gap-2 mb-4">
         {[
           { label: '9–5', from: '9:00 AM', to: '5:00 PM' },
@@ -417,12 +512,16 @@ export function HoursBetweenCalculator() {
 
 /* 5. Time Off / PTO Accrual Calculator */
 export function PtoCalculator() {
-  const [mode, setMode] = useState<'per_hour' | 'per_period' | 'per_year'>('per_hour');
-  const [rate, setRate] = useState('0.0385');
-  const [worked, setWorked] = useState('1040');
-  const [starting, setStarting] = useState('0');
-  const [used, setUsed] = useState('16');
-  const [cap, setCap] = useState('120');
+  const [mode, setMode, modeStatus] = useBrowserSavedValue<'per_hour' | 'per_period' | 'per_year'>('tsc_pto_mode', 'per_hour');
+  const [rate, setRate, rateStatus] = useBrowserSavedValue('tsc_pto_rate', '0.0385');
+  const [worked, setWorked, workedStatus] = useBrowserSavedValue('tsc_pto_worked', '1040');
+  const [starting, setStarting, startingStatus] = useBrowserSavedValue('tsc_pto_starting', '0');
+  const [used, setUsed, usedStatus] = useBrowserSavedValue('tsc_pto_used', '16');
+  const [cap, setCap, capStatus] = useBrowserSavedValue('tsc_pto_cap', '120');
+  const ptoStatuses = [modeStatus, rateStatus, workedStatus, startingStatus, usedStatus, capStatus];
+  const persistenceStatus = ptoStatuses.includes('error')
+    ? 'error'
+    : ptoStatuses.every((status) => status === 'saved') ? 'saved' : 'loading';
 
   const res = useMemo(
     () =>
@@ -439,6 +538,17 @@ export function PtoCalculator() {
 
   return (
     <section aria-label="Time Off PTO Accrual Calculator" className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-5">
+      <CalculatorPersistenceActions
+        status={persistenceStatus}
+        onClear={() => {
+          setMode('per_hour');
+          setRate('0.0385');
+          setWorked('1040');
+          setStarting('0');
+          setUsed('16');
+          setCap('120');
+        }}
+      />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
         <div>
           <label htmlFor="pto-mode" className="block text-xs font-semibold text-[#334155] mb-1">Accrual Method</label>
@@ -535,7 +645,7 @@ interface PayrollEmp {
 }
 
 export function PayrollCalculator() {
-  const [employees, setEmployees] = useState<PayrollEmp[]>([
+  const [employees, setEmployees, employeesStatus] = useBrowserSavedValue<PayrollEmp[]>('tsc_payroll_employees', [
     { id: '1', name: 'Employee 1', rate: '18', hours: '42.5' },
     { id: '2', name: 'Employee 2', rate: '22', hours: '40' },
   ]);
@@ -571,6 +681,13 @@ export function PayrollCalculator() {
 
   return (
     <section aria-label="Payroll Hours Calculator" className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-5">
+      <CalculatorPersistenceActions
+        status={employeesStatus}
+        onClear={() => setEmployees([
+          { id: '1', name: 'Employee 1', rate: '18', hours: '42.5' },
+          { id: '2', name: 'Employee 2', rate: '22', hours: '40' },
+        ])}
+      />
       <div className="space-y-2.5">
         {computed.map((emp, idx) => (
           <div key={emp.id} className="grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-end p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
@@ -661,10 +778,14 @@ const MONTHS_2027 = [
 ];
 
 export function MonthlyHoursCalculator() {
-  const [monthIdx, setMonthIdx] = useState(0);
-  const [dailyHours, setDailyHours] = useState('8');
-  const [holidays, setHolidays] = useState('0');
-  const [showDetailed, setShowDetailed] = useState(false);
+  const [monthIdx, setMonthIdx, monthStatus] = useBrowserSavedValue('tsc_monthly_month', 0);
+  const [dailyHours, setDailyHours, hoursStatus] = useBrowserSavedValue('tsc_monthly_hours', '8');
+  const [holidays, setHolidays, holidaysStatus] = useBrowserSavedValue('tsc_monthly_holidays', '0');
+  const [showDetailed, setShowDetailed, detailedStatus] = useBrowserSavedValue('tsc_monthly_detailed', false);
+  const monthlyStatuses = [monthStatus, hoursStatus, holidaysStatus, detailedStatus];
+  const persistenceStatus = monthlyStatuses.includes('error')
+    ? 'error'
+    : monthlyStatuses.every((status) => status === 'saved') ? 'saved' : 'loading';
 
   const selected = MONTHS_2027[monthIdx];
   const workdays = Math.max(0, selected.weekdays - Math.max(0, Number(holidays || 0)));
@@ -673,6 +794,15 @@ export function MonthlyHoursCalculator() {
   return (
     <div className="space-y-4">
       <section aria-label="Monthly Work Hours Calculator" className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-5">
+        <CalculatorPersistenceActions
+          status={persistenceStatus}
+          onClear={() => {
+            setMonthIdx(0);
+            setDailyHours('8');
+            setHolidays('0');
+            setShowDetailed(false);
+          }}
+        />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label htmlFor="mo-pick" className="block text-xs font-semibold text-[#334155] mb-1">Month (2027)</label>
@@ -721,15 +851,27 @@ export function MonthlyHoursCalculator() {
 
 /* 8. Two Weeks Answer + Mini Calculator */
 export function TwoWeeksHoursCalculator() {
-  const [hoursPerDay, setHoursPerDay] = useState('8');
-  const [daysInTwoWeeks, setDaysInTwoWeeks] = useState('10');
-  const [breakMin, setBreakMin] = useState('0');
+  const [hoursPerDay, setHoursPerDay, hoursStatus] = useBrowserSavedValue('tsc_two_weeks_hours', '8');
+  const [daysInTwoWeeks, setDaysInTwoWeeks, daysStatus] = useBrowserSavedValue('tsc_two_weeks_days', '10');
+  const [breakMin, setBreakMin, breakStatus] = useBrowserSavedValue('tsc_two_weeks_break', '0');
+  const twoWeekStatuses = [hoursStatus, daysStatus, breakStatus];
+  const persistenceStatus = twoWeekStatuses.includes('error')
+    ? 'error'
+    : twoWeekStatuses.every((status) => status === 'saved') ? 'saved' : 'loading';
 
   const netPerDay = Math.max(0, Number(hoursPerDay || 0) - Number(breakMin || 0) / 60);
   const total = netPerDay * Math.max(0, Number(daysInTwoWeeks || 0));
 
   return (
     <section aria-label="Hours in Two Weeks Calculator" className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm p-5">
+      <CalculatorPersistenceActions
+        status={persistenceStatus}
+        onClear={() => {
+          setHoursPerDay('8');
+          setDaysInTwoWeeks('10');
+          setBreakMin('0');
+        }}
+      />
       <div className="flex flex-wrap gap-2 mb-4">
         {[
           { label: 'Full-Time (40h/wk)', h: '8', d: '10' },
@@ -799,10 +941,14 @@ const FULL_24_HOURS = Array.from({ length: 24 }, (_, h) => {
 });
 
 export function MilitaryTimeSuite() {
-  const [stdInput, setStdInput] = useState('5:30');
-  const [stdMeridiem, setStdMeridiem] = useState<'AM' | 'PM'>('PM');
-  const [milInput, setMilInput] = useState('1730');
+  const [stdInput, setStdInput, standardStatus] = useBrowserSavedValue('tsc_military_standard', '5:30');
+  const [stdMeridiem, setStdMeridiem, meridiemStatus] = useBrowserSavedValue<'AM' | 'PM'>('tsc_military_meridiem', 'PM');
+  const [milInput, setMilInput, militaryStatus] = useBrowserSavedValue('tsc_military_input', '1730');
   const [currentTimestamp, setCurrentTimestamp] = useState<number | null>(null);
+  const militaryStatuses = [standardStatus, meridiemStatus, militaryStatus];
+  const persistenceStatus = militaryStatuses.includes('error')
+    ? 'error'
+    : militaryStatuses.every((status) => status === 'saved') ? 'saved' : 'loading';
 
   useEffect(() => {
     const updateTime = () => setCurrentTimestamp(Date.now());
@@ -833,6 +979,14 @@ export function MilitaryTimeSuite() {
   return (
     <div className="space-y-5">
       <section aria-label="Military Time Two-Way Converter" className="bg-white dark:bg-[#1E293B] rounded-2xl border border-[#CBD5E1] dark:border-[#334155] shadow-sm p-5">
+        <CalculatorPersistenceActions
+          status={persistenceStatus}
+          onClear={() => {
+            setStdInput('5:30');
+            setStdMeridiem('PM');
+            setMilInput('1730');
+          }}
+        />
         <div className="mb-4 rounded-xl bg-[#EEF3F8] dark:bg-[#0F172A] border border-[#CBD5E1] dark:border-[#334155] p-3">
           <p className="text-xs font-bold uppercase tracking-wider text-[#475569] dark:text-slate-300">Military time right now</p>
           <div className="flex flex-wrap items-baseline gap-x-3">

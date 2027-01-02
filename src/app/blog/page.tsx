@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ALL_BLOG_POSTS } from '@/data/blogs';
 import { buildItemListSchema, SITE_URL } from '@/lib/schema';
-import { TimesheetCalculator } from '@/components/calculators/TimesheetCalculator';
 import { FaqAccordion } from '@/components/FaqAccordion';
 
 export const metadata: Metadata = {
@@ -37,6 +36,7 @@ export default function BlogHubPage() {
       name: p.title,
       url: `${SITE_URL}/blog/${p.slug}/`,
     })),
+    faqs: BLOG_INDEX_FAQS,
     breadcrumbs: [
       { name: 'Home', url: `${SITE_URL}/` },
       { name: 'Blog', url: `${SITE_URL}/blog/` },
@@ -57,16 +57,14 @@ export default function BlogHubPage() {
               </ol>
             </nav>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B2A4A]">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B2A4A] dark:text-white">
               Time Sheet, Overtime &amp; Payroll Guides
             </h1>
-            <p className="text-[#334155] mt-1">
+            <p className="text-[#334155] dark:text-slate-200 mt-1">
               Step-by-step formulas, Excel &amp; Google Sheets templates, and US overtime and break explanations.
             </p>
           </div>
 
-          {/* Compact Calculator in Hero */}
-          <TimesheetCalculator preset="compact" calculatorId="blog-hub" />
         </div>
       </section>
 
@@ -75,9 +73,10 @@ export default function BlogHubPage() {
         {/* Posts grouped by category */}
         {CATEGORIES.map((cat) => {
           const posts = ALL_BLOG_POSTS.filter((p) => p.category === cat);
+          if (posts.length === 0) return null;
           return (
             <section key={cat}>
-              <h2 className="text-xl font-bold text-[#0B2A4A] mb-3 pb-2 border-b border-[#E2E8F0]">
+              <h2 className="text-xl font-bold text-[#0B2A4A] dark:text-white mb-3 pb-2 border-b border-[#E2E8F0] dark:border-[#334155]">
                 {cat}
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -85,22 +84,26 @@ export default function BlogHubPage() {
                   <Link
                     key={post.slug}
                     href={`/blog/${post.slug}/`}
-                    className="block rounded-xl bg-white border border-[#CBD5E1] overflow-hidden hover:border-[#0E7C86] card-elevated"
+                    className="block rounded-xl bg-white dark:bg-[#1E293B] border border-[#CBD5E1] dark:border-[#334155] overflow-hidden hover:border-[#0E7C86] card-elevated"
                   >
                     <img
                       src={`/images/blog/${post.slug}.svg`}
-                      alt={`${post.title} featured illustration`}
+                      alt={`${post.title}: ${post.directAnswer}`}
                       width={1200}
                       height={630}
                       loading="lazy"
-                      className="w-full h-36 object-cover border-b border-[#E2E8F0]"
+                      className="w-full h-36 object-cover border-b border-[#E2E8F0] dark:border-[#334155]"
                     />
                     <div className="p-4">
                       <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#E6F4F5] text-[#0E7C86] mb-2">
                         {post.category}
                       </span>
-                      <h3 className="font-bold text-[#0B2A4A] text-base leading-snug">{post.title}</h3>
-                      <p className="text-xs text-[#475569] mt-1.5 line-clamp-2">{post.directAnswer}</p>
+                      <h3 className="font-bold text-[#0B2A4A] dark:text-white text-base leading-snug">{post.title}</h3>
+                      <p className="text-xs text-[#475569] dark:text-slate-300 mt-1.5 line-clamp-2">{post.directAnswer}</p>
+                      <p className="text-xs text-[#475569] dark:text-slate-300 mt-2">
+                        <time dateTime={post.datePublished}>{post.datePublished}</time>
+                        {' · '}By TimeSheet Calculator Team
+                      </p>
                     </div>
                   </Link>
                 ))}
@@ -111,7 +114,7 @@ export default function BlogHubPage() {
 
         {/* Blog Index FAQ */}
         <section className="space-y-3">
-          <h2 className="text-xl font-bold text-[#0B2A4A]">Frequently Asked Questions</h2>
+          <h2 className="text-xl font-bold text-[#0B2A4A] dark:text-white">Frequently Asked Questions</h2>
           <FaqAccordion faqs={BLOG_INDEX_FAQS} />
         </section>
       </div>

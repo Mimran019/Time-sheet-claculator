@@ -86,15 +86,17 @@ export function BlogPostTemplate({ post }: { post: BlogPostData }) {
           <figure className="overflow-hidden rounded-2xl border border-[#CBD5E1] dark:border-[#334155] bg-white">
             <img
               src={`/images/blog/${post.slug}.svg`}
-              alt={`${post.title} illustration`}
+              alt={`${post.title}: ${post.directAnswer}`}
               width={1200}
               height={630}
-              className="w-full h-auto block"
+              className="w-full h-auto max-h-60 object-contain block"
             />
           </figure>
 
           {/* Compact interactive tool in hero */}
-          <TimesheetCalculator preset="compact" calculatorId={`blog-${post.slug}`} />
+          {post.slug !== 'time-card-vs-timesheet' && (
+            <TimesheetCalculator preset="compact" calculatorId={`blog-${post.slug}`} />
+          )}
         </div>
       </div>
 
@@ -167,6 +169,11 @@ export function BlogPostTemplate({ post }: { post: BlogPostData }) {
                   {p}
                 </p>
               ))}
+              {idx === 0 && (
+                <p className="text-[#1E293B] leading-relaxed">
+                  Try the <Link href={post.targetToolHref} className="font-semibold text-[#0E7C86] underline">{post.targetToolLabel}</Link> with your own schedule to apply the method in this guide.
+                </p>
+              )}
               {sec.table && (
                 <div className="overflow-x-auto rounded-xl border border-[#CBD5E1] bg-white">
                   <table className="w-full text-left text-sm border-collapse">
@@ -222,7 +229,7 @@ export function BlogPostTemplate({ post }: { post: BlogPostData }) {
           </section>
 
           {/* Related Posts */}
-          <section className="rounded-2xl bg-white border border-[#CBD5E1] p-5">
+          {post.relatedPosts.length > 0 && <section className="rounded-2xl bg-white border border-[#CBD5E1] p-5">
             <h2 className="text-lg font-bold text-[#0B2A4A] mb-2.5">Related Guides</h2>
             <ul className="space-y-1.5 text-sm">
               {post.relatedPosts.map((rp) => (
@@ -238,7 +245,7 @@ export function BlogPostTemplate({ post }: { post: BlogPostData }) {
                 </Link>
               </li>
             </ul>
-          </section>
+          </section>}
         </article>
       </div>
     </>

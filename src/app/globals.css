@@ -96,10 +96,20 @@ html.dark main textarea {
   border-color: #475569;
 }
 
+body:has(.embed-widget) > header,
+body:has(.embed-widget) > footer {
+  display: none;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
     -webkit-text-size-adjust: 100%;
+  }
+
+  :target {
+    scroll-margin-top: 5rem;
   }
 
   body {

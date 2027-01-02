@@ -37,6 +37,21 @@ const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 const ALL_DAYS = [...WEEKDAYS, 'Saturday', 'Sunday'];
 const WEEK_ORDER = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 type WeekStartDay = (typeof WEEK_ORDER)[number];
+const METADATA_PRESETS = new Set<TimesheetPreset>(['default', 'workHours', 'biweekly', 'lunch', 'weekly', 'timecard']);
+const HOLIDAY_MULTIPLIER_PRESETS = new Set<TimesheetPreset>(['default', 'timecard', 'weekly']);
+const LEGACY_STORAGE_OWNER: Partial<Record<TimesheetPreset, string>> = {
+  default: 'home-timesheet',
+  overtime: 'overtime',
+  lunch: 'lunch',
+  lunch30: 'lunch30',
+  timeclock: 'timeclock',
+  hoursWorked: 'hours-worked',
+  workHours: 'work-hours',
+  biweekly: 'biweekly',
+  weekly: 'weekly',
+  timecard: 'timecard',
+  military: 'military',
+};
 
 function orderRowsForWeekStart(rows: DayInput[], weekStart: WeekStartDay, includeWeekend: boolean): DayInput[] {
   const nextRows = [...rows];
@@ -143,8 +158,12 @@ export function TimesheetCalculator({
   calculatorId = 'timesheet-main',
 }: TimesheetCalculatorProps) {
   const is24Hour = preset === 'military';
-  const storageKey = `tsc_v1_${preset}`;
+  const storageKey = `tsc_v2_${calculatorId}`;
+  const legacyStorageKey = `tsc_v1_${preset}`;
   const initial = useMemo(() => getInitialRows(preset), [preset]);
+  const showMetadata = METADATA_PRESETS.has(preset) && !['decimal-sheet', 'monthly-sheet'].includes(calculatorId);
+  const showHolidayMultiplier =
+    HOLIDAY_MULTIPLIER_PRESETS.has(preset) && calculatorId !== 'decimal-sheet';
 
   const [rowsW1, setRowsW1] = useState<DayInput[]>(initial.w1);
   const [rowsW2, setRowsW2] = useState<DayInput[]>(initial.w2);
@@ -160,9 +179,12 @@ export function TimesheetCalculator({
   const [showSecondShift, setShowSecondShift] = useState<boolean>(false);
   const [employeeName, setEmployeeName] = useState<string>('');
   const [weekOf, setWeekOf] = useState<string>('');
+  const [periodEnd, setPeriodEnd] = useState<string>('');
   const [workweekStart, setWorkweekStart] = useState<WeekStartDay>('Monday');
   const [lunchMeridiem, setLunchMeridiem] = useState<Record<string, { lunchOut?: 'AM' | 'PM'; lunchIn?: 'AM' | 'PM' }>>({});
   const [statusMsg, setStatusMsg] = useState<string>('');
+  const [savedInBrowser, setSavedInBrowser] = useState(false);
+  const [hasRestored, setHasRestored] = useState(false);
   const [undoSnapshot, setUndoSnapshot] = useState<{ w1: DayInput[]; w2: DayInput[] } | null>(null);
   const usedTrackedRef = useRef(false);
   const advancedSettingsRef = useRef<HTMLDetailsElement>(null);
@@ -189,9 +211,12 @@ export function TimesheetCalculator({
         const parsed = JSON.parse(decodeURIComponent(atob(encoded)));
         if (Array.isArray(parsed.w1) && parsed.w1.length > 0) setRowsW1(parsed.w1);
         if (Array.isArray(parsed.w2)) setRowsW2(parsed.w2);
+        setHasRestored(true);
         return;
       }
-      const saved = localStorage.getItem(storageKey);
+      const saved =
+        localStorage.getItem(storageKey) ??
+        (LEGACY_STORAGE_OWNER[preset] === calculatorId ? localStorage.getItem(legacyStorageKey) : null);
       if (saved) {
         const parsed = JSON.parse(saved);
         const savedWeekStart = WEEK_ORDER.find((day) => day === parsed.weekStart) ?? 'Monday';
@@ -205,13 +230,27 @@ export function TimesheetCalculator({
         }
         if (Array.isArray(parsed.w2)) setRowsW2(parsed.w2);
         if (parsed.rate !== undefined) setHourlyRate(String(parsed.rate));
+        if (parsed.rounding !== undefined) setRounding(parsed.rounding);
+        if (parsed.overtimeMode !== undefined) setOvertimeMode(parsed.overtimeMode);
+        if (parsed.customThreshold !== undefined) setCustomThreshold(Number(parsed.customThreshold) || 40);
+        if (parsed.customMultiplier !== undefined) setCustomMultiplier(Number(parsed.customMultiplier) || 1.5);
+        if (parsed.holidayMultiplier !== undefined) setHolidayMultiplier(String(parsed.holidayMultiplier));
+        if (parsed.currency !== undefined) setCurrency(parsed.currency);
+        if (parsed.useLunchOutIn !== undefined) setUseLunchOutIn(Boolean(parsed.useLunchOutIn));
+        if (parsed.showSecondShift !== undefined) setShowSecondShift(Boolean(parsed.showSecondShift));
+        if (parsed.employeeName !== undefined) setEmployeeName(String(parsed.employeeName));
+        if (parsed.weekOf !== undefined) setWeekOf(String(parsed.weekOf));
+        if (parsed.periodEnd !== undefined) setPeriodEnd(String(parsed.periodEnd));
+        if (parsed.activeWeekTab === 2) setActiveWeekTab(2);
       }
+      setHasRestored(true);
     } catch {
-      // Ignore storage/hash errors
+      setStatusMsg('Saved calculator data could not be restored.');
     }
-  }, [storageKey]);
+  }, [storageKey, legacyStorageKey, calculatorId, preset]);
 
   useEffect(() => {
+    if (!hasRestored) return;
     try {
       localStorage.setItem(
         storageKey,
@@ -219,13 +258,31 @@ export function TimesheetCalculator({
           w1: rowsW1,
           w2: rowsW2,
           rate: hourlyRate,
+          rounding,
+          overtimeMode,
+          customThreshold,
+          customMultiplier,
+          holidayMultiplier,
+          currency,
+          useLunchOutIn,
+          showSecondShift,
+          employeeName,
+          weekOf,
+          periodEnd,
+          activeWeekTab,
           ...(preset === 'timecard' ? { weekStart: workweekStart } : {}),
         })
       );
+      setSavedInBrowser(true);
     } catch {
-      // Ignore quota errors
+      setSavedInBrowser(false);
+      setStatusMsg('Could not save calculator data in this browser.');
     }
-  }, [rowsW1, rowsW2, hourlyRate, storageKey, preset, workweekStart]);
+  }, [
+    rowsW1, rowsW2, hourlyRate, rounding, overtimeMode, customThreshold, customMultiplier,
+    holidayMultiplier, currency, useLunchOutIn, showSecondShift, employeeName, weekOf,
+    periodEnd, activeWeekTab, storageKey, preset, workweekStart, hasRestored,
+  ]);
 
   const numericRate = hourlyRate.trim() === '' ? 0 : Number(hourlyRate);
   const rateError =
@@ -388,6 +445,9 @@ export function TimesheetCalculator({
   const handleClear = () => {
     setUndoSnapshot({ w1: rowsW1, w2: rowsW2 });
     setLunchMeridiem({});
+    setEmployeeName('');
+    setWeekOf('');
+    setPeriodEnd('');
     setRowsW1((prev) =>
       prev.map((r) => ({ ...r, clockIn: '', clockOut: '', breakMinutes: 0, lunchOut: '', lunchIn: '', clockIn2: '', clockOut2: '', isHoliday: false, amPmConfirmed: false }))
     );
@@ -443,15 +503,16 @@ export function TimesheetCalculator({
       ? ['Day', 'Clock In', 'Lunch Out', 'Lunch In', 'Clock Out', 'Break (min)', 'Holiday', 'Paid (HH:MM)', 'Decimal Hours']
       : ['Day', 'Clock In', 'Clock Out', 'Break (min)', 'Holiday', 'Paid (HH:MM)', 'Decimal Hours'];
     const quoteCsv = (value: string) => `"${value.replace(/"/g, '""')}"`;
-    const csvRows = isTimeCard
-      ? [
-          `"Employee Name",${quoteCsv(employeeName)}`,
-          `"Week Starting",${quoteCsv(weekOf)}`,
-          `"Workweek Starts On",${quoteCsv(workweekStart)}`,
-          '',
-          headers.join(','),
-        ]
-      : [headers.join(',')];
+    const csvRows = [
+      ...(METADATA_PRESETS.has(preset) ? [
+        `"Employee Name",${quoteCsv(employeeName)}`,
+        `${quoteCsv(preset === 'timecard' ? 'Week Starting' : 'Period Starting')},${quoteCsv(weekOf)}`,
+        `"Period Ending",${quoteCsv(periodEnd)}`,
+      ] : []),
+      ...(isTimeCard ? [`"Workweek Starts On",${quoteCsv(workweekStart)}`] : []),
+      ...(METADATA_PRESETS.has(preset) ? [''] : []),
+      headers.join(','),
+    ];
     activeRows.forEach((r, idx) => {
       const res = activeResult.days[idx];
       const row = isTimeCard
@@ -556,7 +617,7 @@ export function TimesheetCalculator({
   const activeHolidayMin = preset === 'biweekly' ? biweeklyHolidayMin : activeResult.holidayMinutes;
   const advancedSettingsControls = (
     <>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-3 no-print">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 no-print">
         <div>
           <label htmlFor={`${calculatorId}-ot`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
             Overtime Rule
@@ -634,7 +695,7 @@ export function TimesheetCalculator({
           {rateError && <p className="text-xs text-[#B91C1C] mt-1">{rateError}</p>}
         </div>
 
-        <div>
+        {showHolidayMultiplier && <div>
           <label htmlFor={`${calculatorId}-holmult`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
             Holiday Multiplier (x)
           </label>
@@ -651,7 +712,7 @@ export function TimesheetCalculator({
             }}
             className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-white text-[#0F172A]"
           />
-        </div>
+        </div>}
       </div>
 
       {overtimeMode === 'custom' && (
@@ -695,15 +756,27 @@ export function TimesheetCalculator({
       aria-label="Interactive Time Sheet Calculator"
       className="bg-white dark:bg-[#1E293B] rounded-2xl border border-[#CBD5E1] dark:border-[#334155] shadow-md p-4 sm:p-6 print-card"
     >
-      {preset === 'timecard' && (
-        <>
+      <p className="mb-3 text-xs text-[#475569] dark:text-slate-300" role="status">
+        {savedInBrowser ? 'Saved in your browser' : statusMsg || 'Saving in your browser...'}
+      </p>
+
+      {showMetadata && (
+        <div className="print-only mb-4 pb-3 border-b border-slate-400 text-sm">
+          {preset === 'timecard' && <h2 className="text-xl font-bold mb-2">Time Card</h2>}
+          <p>Employee Name: {employeeName || '____________________________'}</p>
+          <p>{preset === 'timecard' ? 'Week' : 'Period'}: {weekOf || '____________'} to {periodEnd || '____________'}</p>
+          {preset === 'timecard' && <p>Workweek starts on: {workweekStart}</p>}
+        </div>
+      )}
+
+      {showMetadata && preset === 'timecard' && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 pb-4 border-b border-[#E2E8F0] dark:border-[#334155] no-print">
             <div>
-              <label htmlFor="tc-emp-name" className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
+              <label htmlFor={`${calculatorId}-emp-name`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
                 Employee Name (optional)
               </label>
               <input
-                id="tc-emp-name"
+                id={`${calculatorId}-emp-name`}
                 type="text"
                 value={employeeName}
                 onChange={(e) => setEmployeeName(e.target.value)}
@@ -712,14 +785,26 @@ export function TimesheetCalculator({
               />
             </div>
             <div>
-              <label htmlFor="tc-week-of" className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
+              <label htmlFor={`${calculatorId}-week-of`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
                 Week Starting
               </label>
               <input
-                id="tc-week-of"
+                id={`${calculatorId}-week-of`}
                 type="date"
                 value={weekOf}
                 onChange={(e) => setWeekOf(e.target.value)}
+                className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A]"
+              />
+            </div>
+            <div>
+              <label htmlFor={`${calculatorId}-period-end`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
+                Period Ending
+              </label>
+              <input
+                id={`${calculatorId}-period-end`}
+                type="date"
+                value={periodEnd}
+                onChange={(e) => setPeriodEnd(e.target.value)}
                 className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A]"
               />
             </div>
@@ -739,13 +824,6 @@ export function TimesheetCalculator({
               </select>
             </div>
           </div>
-          <div className="print-only mb-4 pb-3 border-b border-slate-400 text-sm">
-            <h2 className="text-xl font-bold mb-2">Time Card</h2>
-            <p>Employee Name: {employeeName || '____________________________'}</p>
-            <p>Week Starting: {weekOf || '________________'}</p>
-            <p>Workweek starts on: {workweekStart}</p>
-          </div>
-        </>
       )}
 
       {preset === 'biweekly' && (
@@ -1167,13 +1245,54 @@ export function TimesheetCalculator({
         })}
       </div>
 
+      {showMetadata && preset !== 'timecard' && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 pt-4 border-t border-[#E2E8F0] dark:border-[#334155] no-print">
+          <div>
+            <label htmlFor={`${calculatorId}-emp-name`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
+              Employee Name (optional)
+            </label>
+            <input
+              id={`${calculatorId}-emp-name`}
+              type="text"
+              value={employeeName}
+              onChange={(e) => setEmployeeName(e.target.value)}
+              placeholder="e.g. Jordan Taylor"
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A]"
+            />
+          </div>
+          <div>
+            <label htmlFor={`${calculatorId}-week-of`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
+              Period Starting
+            </label>
+            <input
+              id={`${calculatorId}-week-of`}
+              type="date"
+              value={weekOf}
+              onChange={(e) => setWeekOf(e.target.value)}
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A]"
+            />
+          </div>
+          <div>
+            <label htmlFor={`${calculatorId}-period-end`} className="block text-xs font-semibold text-[#334155] dark:text-slate-200 mb-1">
+              Period Ending
+            </label>
+            <input
+              id={`${calculatorId}-period-end`}
+              type="date"
+              value={periodEnd}
+              onChange={(e) => setPeriodEnd(e.target.value)}
+              className="w-full h-11 px-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A]"
+            />
+          </div>
+        </div>
+      )}
+
       {/* Row Action Buttons */}
       <div className="flex flex-wrap items-center gap-2 mt-3 no-print">
         <button type="button" onClick={addDayRow} className={btnSecondary}>
           + Add Day
         </button>
         {preset !== 'compact' &&
-          preset !== 'workHours' &&
           !activeRows.some((r) => r.label === 'Saturday' || r.label === 'Sunday') && (
             <button type="button" onClick={addWeekend} className={btnSecondary}>
               + Add Weekend

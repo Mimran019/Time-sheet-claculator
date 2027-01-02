@@ -117,7 +117,7 @@ export function SiteHeader() {
           {/* 2. Center Menu (Desktop) */}
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-1.5"
+            className="hidden min-[1280px]:flex items-center gap-1.5"
           >
             {/* Calculators Dropdown (opens on hover on desktop + click/keyboard) */}
             <div
@@ -205,7 +205,7 @@ export function SiteHeader() {
             <Link
               href="/time-card-calculator/"
               onClick={closeAll}
-              className="inline-flex items-center px-3.5 h-11 rounded-lg text-[15px] font-semibold text-[#0B2A4A] dark:text-slate-100 hover:bg-[#EEF3F8] dark:hover:bg-[#1E293B] transition-colors"
+              className="inline-flex items-center whitespace-nowrap px-3.5 h-11 rounded-lg text-[15px] font-semibold text-[#0B2A4A] dark:text-slate-100 hover:bg-[#EEF3F8] dark:hover:bg-[#1E293B] transition-colors"
             >
               Time Card
             </Link>
@@ -213,7 +213,7 @@ export function SiteHeader() {
             <Link
               href="/overtime-calculator/"
               onClick={closeAll}
-              className="inline-flex items-center px-3.5 h-11 rounded-lg text-[15px] font-semibold text-[#0B2A4A] dark:text-slate-100 hover:bg-[#EEF3F8] dark:hover:bg-[#1E293B] transition-colors"
+              className="inline-flex items-center whitespace-nowrap px-3.5 h-11 rounded-lg text-[15px] font-semibold text-[#0B2A4A] dark:text-slate-100 hover:bg-[#EEF3F8] dark:hover:bg-[#1E293B] transition-colors"
             >
               Overtime
             </Link>
@@ -229,7 +229,7 @@ export function SiteHeader() {
                 aria-expanded={openDropdown === 'more'}
                 aria-haspopup="menu"
                 onClick={() => setOpenDropdown((v) => (v === 'more' ? null : 'more'))}
-                className={`inline-flex items-center gap-1.5 px-3.5 h-11 rounded-lg text-[15px] font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center whitespace-nowrap gap-1.5 px-3.5 h-11 rounded-lg text-[15px] font-semibold transition-colors cursor-pointer ${
                   openDropdown === 'more'
                     ? 'bg-[#E6F4F5] dark:bg-[#13333A] text-[#0E7C86] dark:text-[#2DD4BF]'
                     : 'text-[#0B2A4A] dark:text-slate-100 hover:bg-[#EEF3F8] dark:hover:bg-[#1E293B]'
@@ -292,7 +292,7 @@ export function SiteHeader() {
             <Link
               href="/blog/"
               onClick={closeAll}
-              className="inline-flex items-center px-3.5 h-11 rounded-lg text-[15px] font-semibold text-[#0B2A4A] dark:text-slate-100 hover:bg-[#EEF3F8] dark:hover:bg-[#1E293B] transition-colors"
+              className="inline-flex items-center whitespace-nowrap px-3.5 h-11 rounded-lg text-[15px] font-semibold text-[#0B2A4A] dark:text-slate-100 hover:bg-[#EEF3F8] dark:hover:bg-[#1E293B] transition-colors"
             >
               Blog
             </Link>
@@ -377,7 +377,7 @@ export function SiteHeader() {
             {/* Mobile Hamburger */}
             <button
               type="button"
-              className="group lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-lg text-[#0B2A4A] dark:text-slate-100"
+              className="group min-[1280px]:hidden inline-flex items-center justify-center w-11 h-11 rounded-lg text-[#0B2A4A] dark:text-slate-100"
               aria-expanded={mobileOpen}
               aria-controls="mobile-nav"
               aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
@@ -411,7 +411,7 @@ export function SiteHeader() {
           <nav
             id="mobile-nav"
             aria-label="Mobile navigation"
-            className="lg:hidden border-t border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0B1220] px-4 py-3 max-h-[80vh] overflow-y-auto space-y-1.5"
+            className="min-[1280px]:hidden border-t border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0B1220] px-4 py-3 max-h-[80vh] overflow-y-auto space-y-1.5"
           >
             {/* Mobile quick search trigger */}
             <button
